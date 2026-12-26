@@ -1,0 +1,28 @@
+/* Colours and fonts of @@{app.name|line}. Positions are set in index.html. */
+:root { --primary: @@{brand.primary}; --on-primary: @@{brand.on_primary}; --accent: @@{brand.accent}; --bg: @@{brand.bg}; --surface: @@{brand.surface}; --line: @@{brand.line}; --text: @@{brand.fg}; --muted: @@{brand.muted}; --radius: @@{brand.radius}px; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { display: flex; background: var(--bg); color: var(--text); font: 14px/1.4 @@{brand.stack_body}; }
+[hidden] { display: none !important; }
+aside { width: @@{win.side}px; flex: none; background: var(--surface); border-right: 1px solid var(--line); padding: 16px 0; overflow-y: auto; }
+aside h1 { font: 700 17px/1.3 @@{brand.stack_head}; padding: 0 16px 14px; }
+aside button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--text); font: inherit; padding: 8px 16px; cursor: pointer; }
+aside button:hover { background: var(--line); }
+aside button.on { background: var(--primary); color: var(--on-primary); }
+main { flex: 1; position: relative; min-width: 0; }
+section { position: absolute; inset: 0; overflow: auto; }
+section > * { position: absolute; }
+h2 { font: 700 24px/1.3 @@{brand.stack_head}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+p { color: var(--muted); }
+input, textarea, select { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: calc(var(--radius) * .75); padding: 0 10px; font: inherit; }
+textarea { padding: 8px 10px; resize: none; font: 13px/1.5 ui-monospace, monospace; }
+label { display: flex; align-items: center; gap: 8px; }
+label input { position: static; width: 16px; height: 16px; accent-color: var(--primary); }
+section > button { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+section > button.brand { background: var(--primary); color: var(--on-primary); border: 0; font-weight: 600; }
+section > button:hover { filter: brightness(1.06); }
+section > button:disabled { opacity: .55; }
+hr { border: 0; background: var(--line); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); z-index: -1; }
+img { object-fit: contain; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

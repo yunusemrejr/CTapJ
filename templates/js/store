@@ -1,0 +1,166 @@
+// Storage. The rest of the app only calls the methods of Store.
+@@if db.file
+// Records live in one JSON file per collection inside data/. Writes are atomic.
+@@else
+// SQL is built from the SCHEMA table below; values always travel as parameters.
+@@end
+import { mkdirSync } from "node:fs";
+@@if db.file
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+@@elif db.sqlite
+import { readFileSync } from "node:fs";
+@@end
+@@if !db.server
+import { join } from "node:path";
+@@end
+@@if db.sqlite
+import { DatabaseSync } from "node:sqlite";
+@@elif db.postgres
+import pg from "pg";
+@@elif db.my
+import mysql from "mysql2/promise";
+@@elif db.mssql
+import mssql from "mssql";
+@@end
+import { DATA@@{?db.sqlite:, ROOT}@@{?db.server:, get} } from "./config.@@{src}";
+
+@@if lang.ts
+export type Value = string | number | boolean | null;
+export type Row = Record<string, Value>;
+export interface Spec { read: string; create: string; parent: string; fields: [name: string, type: string, required: boolean][] }
+
+@@end
+/** Collections: fields as [name, type, required], access rules and the parent collection. */
+export const SCHEMA@@{?lang.ts:: Record<string, Spec>} = {
+@@for c in collections
+  @@{c.name}: { read: "@@{c.read}", create: "@@{c.create}", parent: "@@{c.parent}", fields: [
+@@for f in c.fields
+    ["@@{f.name}", "@@{f.type}", @@{?f.required:true}@@{?!f.required:false}],
+@@end
+  ] },
+@@end
+};
+@@if db.sql
+@@if auth
+const USERS = ["id", "name", "email", "password", "role", "created_at"];
+const columns = (name@@{?lang.ts:: string}) => (name === "users" ? USERS : ["id", "parent_id", "user_id", "author", "created_at", ...SCHEMA[name].fields.map((f) => f[0])]);
+@@else
+const columns = (name@@{?lang.ts:: string}) => ["id", "parent_id", "user_id", "author", "created_at", ...SCHEMA[name].fields.map((f) => f[0])];
+@@end
+@@end
+
+mkdirSync(DATA, { recursive: true });
+@@if db.file
+
+export class Store {
+  data@@{?lang.ts:: Record<string, Row[]>} = {};
+
+  load(name@@{?lang.ts:: string})@@{?lang.ts:: Row[]} {
+    const file = join(DATA, name + ".json");
+    return (this.data[name] ??= existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : []);
+  }
+
+  save(name@@{?lang.ts:: string}) {
+    const file = join(DATA, name + ".json");
+    writeFileSync(file + ".tmp", JSON.stringify(this.data[name]));
+    renameSync(file + ".tmp", file);
+  }
+
+  /** Newest first. where: exact matches; q: text that any field may contain. */
+  async find(name@@{?lang.ts:: string}, where@@{?lang.ts:: Row}, q = "", limit = 1, offset = 0)@@{?lang.ts:: Promise<{ items: Row[]; total: number }>} {
+    let hits = this.load(name).filter((r) => Object.entries(where).every(([k, v]) => r[k] === v)).reverse();
+    if (q) hits = hits.filter((r) => SCHEMA[name].fields.some(([f]) => String(r[f] ?? "").toLowerCase().includes(q.toLowerCase())));
+    return { items: hits.slice(offset, offset + limit).map((r) => ({ ...r })), total: hits.length };
+  }
+
+  async insert(name@@{?lang.ts:: string}, record@@{?lang.ts:: Row}) {
+    this.load(name).push(record);
+    this.save(name);
+  }
+
+  async update(name@@{?lang.ts:: string}, id@@{?lang.ts:: string}, values@@{?lang.ts:: Row}) {
+    for (const r of this.load(name)) if (r.id === id) Object.assign(r, values);
+    this.save(name);
+  }
+
+  /** Deletes a record and everything that belongs to it. */
+  async delete(name@@{?lang.ts:: string}, id@@{?lang.ts:: string}) {
+    for (const [child, spec] of Object.entries(SCHEMA)) if (spec.parent === name) for (const r of this.load(child).filter((x) => x.parent_id === id)) await this.delete(child, String(r.id));
+    this.data[name] = this.load(name).filter((r) => r.id !== id);
+    this.save(name);
+  }
+}
+@@else
+
+export class Store {
+@@if db.sqlite
+  db = new DatabaseSync(join(DATA, "app.db"));
+
+  constructor() {
+    this.db.exec(readFileSync(join(ROOT, "database", "schema.sql"), "utf8"));
+  }
+
+  async query(sql@@{?lang.ts:: string}, args@@{?lang.ts:: Value[]} = [])@@{?lang.ts:: Promise<Row[]>} {
+    return this.db.prepare(sql).all(...args.map((v) => (typeof v === "boolean" ? Number(v) : v)))@@{?lang.ts: as Row[]};
+  }
+@@elif db.postgres
+  pool = new pg.Pool({ host: get("db_host", "@@{db.host}"), port: Number(get("db_port", "@@{db.port}")), database: get("db_name", "@@{db.database}"), user: get("db_user", "@@{db.user}"), password: get("db_password") });
+
+  async query(sql@@{?lang.ts:: string}, args@@{?lang.ts:: Value[]} = [])@@{?lang.ts:: Promise<Row[]>} {
+    let n = 0;
+    return (await this.pool.query(sql.replaceAll("?", () => "$" + ++n), args.map((v) => (typeof v === "boolean" ? Number(v) : v)))).rows;
+  }
+@@elif db.my
+  pool = mysql.createPool({ host: get("db_host", "@@{db.host}"), port: Number(get("db_port", "@@{db.port}")), database: get("db_name", "@@{db.database}"), user: get("db_user", "@@{db.user}"), password: get("db_password"), charset: "utf8mb4" });
+
+  async query(sql@@{?lang.ts:: string}, args@@{?lang.ts:: Value[]} = [])@@{?lang.ts:: Promise<Row[]>} {
+    return (await this.pool.query(sql, args.map((v) => (typeof v === "boolean" ? Number(v) : v))))[0]@@{?lang.ts: as unknown as Row[]};
+  }
+@@else
+  pool = mssql.connect({ server: get("db_host", "@@{db.host}"), port: Number(get("db_port", "@@{db.port}")), database: get("db_name", "@@{db.database}"), user: get("db_user", "@@{db.user}"), password: get("db_password"), options: { trustServerCertificate: true } });
+
+  async query(sql@@{?lang.ts:: string}, args@@{?lang.ts:: Value[]} = [])@@{?lang.ts:: Promise<Row[]>} {
+    const req = (await this.pool).request();
+    args.forEach((v, i) => req.input("p" + i, typeof v === "boolean" ? Number(v) : v));
+    let n = 0;
+    return (await req.query(sql.replaceAll("?", () => "@p" + n++))).recordset ?? [];
+  }
+@@end
+
+  /** Newest first. where: exact matches; q: text that any field may contain. */
+  async find(name@@{?lang.ts:: string}, where@@{?lang.ts:: Row}, q = "", limit = 1, offset = 0)@@{?lang.ts:: Promise<{ items: Row[]; total: number }>} {
+    const fields = SCHEMA[name]?.fields ?? [], tests = Object.keys(where).map((k) => `${k} = ?`), args = Object.values(where);
+    const text = fields.filter((f) => f[1] !== "number" && f[1] !== "bool").map((f) => f[0]);
+    if (q && text.length) {
+      tests.push("(" + text.map((c) => `LOWER(${c}) LIKE ?`).join(" OR ") + ")");
+      args.push(...text.map(() => `%${q.toLowerCase()}%`));
+    }
+    const cond = tests.length ? " WHERE " + tests.join(" AND ") : "";
+    const total = Number((await this.query(`SELECT COUNT(*) AS n FROM ${name}${cond}`, args))[0].n);
+@@if db.mssql
+    const page = `OFFSET ${Math.trunc(offset)} ROWS FETCH NEXT ${Math.trunc(limit)} ROWS ONLY`;
+@@else
+    const page = `LIMIT ${Math.trunc(limit)} OFFSET ${Math.trunc(offset)}`;
+@@end
+    const rows = await this.query(`SELECT ${columns(name).join(", ")} FROM ${name}${cond} ORDER BY created_at DESC, id DESC ${page}`, args);
+    const items = rows.map((r) => { const o@@{?lang.ts:: Row} = { ...r, created_at: Number(r.created_at) }; for (const [f, type] of fields) if (type === "bool") o[f] = Boolean(o[f]); return o; });
+    return { items, total };
+  }
+
+  async insert(name@@{?lang.ts:: string}, record@@{?lang.ts:: Row}) {
+    const cols = columns(name);
+    await this.query(`INSERT INTO ${name} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`, cols.map((c) => record[c] ?? null));
+  }
+
+  async update(name@@{?lang.ts:: string}, id@@{?lang.ts:: string}, values@@{?lang.ts:: Row}) {
+    const keys = Object.keys(values).filter((k) => columns(name).includes(k));
+    if (keys.length) await this.query(`UPDATE ${name} SET ${keys.map((k) => k + " = ?").join(", ")} WHERE id = ?`, [...keys.map((k) => values[k]), id]);
+  }
+
+  /** Deletes a record and everything that belongs to it. */
+  async delete(name@@{?lang.ts:: string}, id@@{?lang.ts:: string}) {
+    for (const [child, spec] of Object.entries(SCHEMA)) if (spec.parent === name) for (const r of (await this.find(child, { parent_id: id }, "", 100000)).items) await this.delete(child, String(r.id));
+    await this.query(`DELETE FROM ${name} WHERE id = ?`, [id]);
+  }
+}
+@@end

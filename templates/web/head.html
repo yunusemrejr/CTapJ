@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="@@{app.tagline|html}">
+<meta name="theme-color" content="@@{brand.primary}">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/logo.png">
+<link rel="manifest" href="/manifest.webmanifest">
+@@if opt.webfonts && brand.font_url
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?display=swap@@{brand.font_url|html}">
+@@end
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/schema.js" defer></script>
+<script src="/js/app.js" defer></script>

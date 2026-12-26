@@ -1,0 +1,10 @@
+# @@{app.name|line} needs Python @@{lang.ver}. Packages beyond the standard library:
+@@if db.postgres
+psycopg[binary]>=3.2
+@@elif db.my
+PyMySQL>=1.1
+@@elif db.mssql
+pymssql>=2.3
+@@else
+# none
+@@end

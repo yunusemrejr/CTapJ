@@ -1,0 +1,20 @@
+data/
+dist/
+build/
+*.log
+@@if cfg.env
+.env
+@@end
+@@if lang.python
+__pycache__/
+.venv/
+@@elif node
+node_modules/
+@@elif lang.rust
+target/
+@@elif lang.php
+vendor/
+@@elif lang.java
+out/
+lib/
+@@end

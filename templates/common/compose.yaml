@@ -1,0 +1,60 @@
+services:
+  web:
+    build: .
+    ports: ["@@{port}:@@{port}"]
+    environment:
+      APP_HOST: 0.0.0.0
+@@if db.server
+      APP_DB_HOST: db
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
+@@end
+    volumes: ["app-data:/app/data"]
+    restart: unless-stopped
+@@if db.server
+  db:
+@@if db.postgres
+    image: postgres:@@{db.ver}
+    environment:
+      POSTGRES_DB: @@{db.database}
+      POSTGRES_USER: @@{db.user}
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./database:/docker-entrypoint-initdb.d:ro
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "@@{db.user}"], interval: 5s, retries: 20 }
+@@elif db.mysql
+    image: mysql:@@{db.ver}
+    environment:
+      MYSQL_DATABASE: @@{db.database}
+      MYSQL_ROOT_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./database:/docker-entrypoint-initdb.d:ro
+    healthcheck: { test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"], interval: 5s, retries: 30 }
+@@elif db.mariadb
+    image: mariadb:@@{db.ver}
+    environment:
+      MARIADB_DATABASE: @@{db.database}
+      MARIADB_ROOT_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./database:/docker-entrypoint-initdb.d:ro
+    healthcheck: { test: ["CMD", "healthcheck.sh", "--connect"], interval: 5s, retries: 30 }
+@@else
+    # After the first start, create the database and load database/schema.sql (see README.md)
+    image: mcr.microsoft.com/mssql/server:@@{db.ver}-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${APP_DB_PASSWORD}
+    volumes: ["db-data:/var/opt/mssql"]
+    healthcheck: { test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -U sa -P $$MSSQL_SA_PASSWORD -Q 'SELECT 1'"], interval: 10s, retries: 20 }
+@@end
+    restart: unless-stopped
+@@end
+volumes:
+  app-data:
+@@if db.server
+  db-data:
+@@end

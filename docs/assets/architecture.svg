@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 356" width="1200" height="356" role="img" aria-labelledby="arch-title">
+  <title id="arch-title">CTapJ Pure C17 Layered Architecture</title>
+  <defs>
+    <linearGradient id="a-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1518"/>
+      <stop offset="100%" stop-color="#112126"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: 'Fira Sans', 'Segoe UI', system-ui, sans-serif; }
+      .code { font-family: 'Source Code Pro', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      @keyframes downFlow {
+        from { stroke-dashoffset: 24; }
+        to { stroke-dashoffset: 0; }
+      }
+      .a-flow { stroke-dasharray: 5 5; animation: downFlow 1.2s linear infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .a-flow { animation: none !important; }
+      }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="354" rx="16" fill="url(#a-bg)" stroke="#24383E" stroke-width="1.5"/>
+
+  <!-- Title bar -->
+  <text x="28" y="34" class="sans" font-size="16" font-weight="800" fill="#E6EFF0">Downward-Only C17 Architecture</text>
+  <text x="306" y="34" class="sans" font-size="13" fill="#7C959B">— GUI &amp; headless generator share one plain Project struct; zero external dependencies</text>
+  <rect x="1032" y="16" width="140" height="24" rx="6" fill="#16383D" stroke="#56C2CC" stroke-opacity="0.4"/>
+  <text x="1102" y="32" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#56C2CC">44 files · 9,021 LOC</text>
+
+  <!-- Layer 1: Entry & App -->
+  <g transform="translate(28, 56)">
+    <rect x="0" y="0" width="1144" height="52" rx="10" fill="#16282E" stroke="#FFC42E" stroke-opacity="0.6"/>
+    <text x="18" y="22" class="sans" font-size="11" font-weight="700" fill="#FFC42E">ENTRY &amp; SHELL</text>
+    <text x="18" y="40" class="code" font-size="12.5" fill="#E6EFF0">main.c (poll event loop + CLI)  ·  app.c (header, 8 steps, JSON snapshot undo, open / save / generate)</text>
+    <rect x="970" y="12" width="158" height="28" rx="6" fill="#252212" stroke="#FFC42E" stroke-opacity="0.4"/>
+    <text x="1049" y="30" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#FFD66B">0% CPU when idle</text>
+  </g>
+
+  <!-- Connectors L1 -> L2 -->
+  <line class="a-flow" x1="290" y1="108" x2="290" y2="128" stroke="#56C2CC" stroke-width="2"/>
+  <line class="a-flow" x1="890" y1="108" x2="890" y2="128" stroke="#4CC38A" stroke-width="2"/>
+
+  <!-- Layer 2: Left (GUI Screens) + Right (Headless Core) -->
+  <g transform="translate(28, 128)">
+    <!-- Left panel: Interactive UI -->
+    <rect x="0" y="0" width="600" height="68" rx="10" fill="#122024" stroke="#56C2CC" stroke-opacity="0.5"/>
+    <text x="16" y="21" class="sans" font-size="11" font-weight="700" fill="#56C2CC">INTERACTIVE SCREENS (GUI)</text>
+    <text x="16" y="41" class="code" font-size="12" fill="#E6EFF0">steps.c · design.c → preview.c (WYSIWYG regions) · dialog.c</text>
+    <text x="16" y="58" class="code" font-size="12" fill="#A3B8BC">codeview.c → editor.c → syntax.c (table-driven) + check.c (linter)</text>
+
+    <!-- Right panel: Headless Engine -->
+    <rect x="618" y="0" width="526" height="68" rx="10" fill="#122420" stroke="#4CC38A" stroke-opacity="0.55"/>
+    <text x="634" y="21" class="sans" font-size="11" font-weight="700" fill="#4CC38A">HEADLESS ENGINE (WORKS WITHOUT X11)</text>
+    <text x="634" y="41" class="code" font-size="12" fill="#E6EFF0">model.c (plain Project struct) · catalog.c (9 langs, 28 abilities)</text>
+    <text x="634" y="58" class="code" font-size="12" fill="#A5D88A">gen.c (Project → files → ZIP) · tmpl.c (@@{...} template engine)</text>
+  </g>
+
+  <!-- Connectors L2 -> L3 -->
+  <line class="a-flow" x1="200" y1="196" x2="200" y2="216" stroke="#56C2CC" stroke-width="2"/>
+  <line class="a-flow" x1="460" y1="196" x2="460" y2="216" stroke="#7FC8F8" stroke-width="2"/>
+  <line class="a-flow" x1="890" y1="196" x2="890" y2="216" stroke="#4CC38A" stroke-width="2"/>
+
+  <!-- Layer 3: Toolkit, Renderer, Asset Blob -->
+  <g transform="translate(28, 216)">
+    <rect x="0" y="0" width="368" height="54" rx="10" fill="#122024" stroke="#3A555D"/>
+    <text x="16" y="21" class="sans" font-size="11" font-weight="700" fill="#7FC8F8">IMMEDIATE-MODE UI &amp; RENDERER</text>
+    <text x="16" y="41" class="code" font-size="12" fill="#E6EFF0">ui.c · gfx.c (SDF shapes) · font.c (TrueType)</text>
+
+    <rect x="384" y="0" width="368" height="54" rx="10" fill="#122024" stroke="#3A555D"/>
+    <text x="400" y="21" class="sans" font-size="11" font-weight="700" fill="#F0A840">PLATFORM DISPLAY LAYER</text>
+    <text x="400" y="41" class="code" font-size="12" fill="#E6EFF0">platform_x11.c · dlopen(libX11) · XShm</text>
+
+    <rect x="768" y="0" width="376" height="54" rx="10" fill="#122024" stroke="#3A555D"/>
+    <text x="784" y="21" class="sans" font-size="11" font-weight="700" fill="#FFC42E">EMBEDDED ASSET BLOB</text>
+    <text x="784" y="41" class="code" font-size="12" fill="#E6EFF0">tools/pack.c → .incbin (10 TTF + 116 tmpl)</text>
+  </g>
+
+  <!-- Connectors L3 -> L4 -->
+  <line class="a-flow" x1="200" y1="270" x2="200" y2="288" stroke="#6F8A91" stroke-width="2"/>
+  <line class="a-flow" x1="568" y1="270" x2="568" y2="288" stroke="#6F8A91" stroke-width="2"/>
+  <line class="a-flow" x1="956" y1="270" x2="956" y2="288" stroke="#6F8A91" stroke-width="2"/>
+
+  <!-- Layer 4: Foundation & Codecs -->
+  <g transform="translate(28, 288)">
+    <rect x="0" y="0" width="1144" height="48" rx="10" fill="#0D191C" stroke="#24383E"/>
+    <text x="18" y="20" class="sans" font-size="11" font-weight="700" fill="#A3B8BC">FOUNDATION &amp; HAND-WRITTEN CODECS</text>
+    <text x="18" y="38" class="code" font-size="12" fill="#D4E4E6">base.c (UTF-8 strings, frame arena, buffers)  ·  deflate.c (ZIP/DEFLATE)  ·  image.c (PNG, JPEG, BMP, SVG)  ·  json.c</text>
+    <text x="1126" y="30" text-anchor="end" class="code" font-size="11.5" font-weight="700" fill="#4CC38A">-lm -ldl</text>
+  </g>
+</svg>

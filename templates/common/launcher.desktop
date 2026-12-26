@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=@@{app.name|line}
+Comment=@@{app.tagline|line}
+Exec=sh -c '"$(dirname "$1")/run.sh"' run %k
+Icon=@@{app.slug}
+Terminal=false
+Categories=Utility;

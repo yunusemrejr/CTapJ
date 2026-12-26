@@ -1,0 +1,137 @@
+# templates/manifest - which files a generated project contains.
+#
+#   output path <- template [for x in list] [when test] [exec]
+#
+# Paths may contain @@{values}. "exec" sets the executable bit. The first folder of
+# a template name is the language it belongs to; common/ and web/ are shared.
+
+README.md                      <- common/README.md
+LICENSE                        <- common/LICENSE
+.gitignore                     <- common/gitignore
+.editorconfig                  <- common/editorconfig
+@@{cfg.file}                   <- common/config when web || kind.cli
+run.sh                         <- common/run.sh exec
+run.bat                        <- common/run.bat when target.win
+build.sh                       <- common/build.sh when native || lang.java exec
+@@{app.slug}.desktop           <- common/launcher.desktop when (gui || local) && opt.launcher && target.linux
+.github/workflows/build.yml    <- common/ci.yml when opt.ci
+Dockerfile                     <- common/Dockerfile when opt.docker
+.dockerignore                  <- common/dockerignore when opt.docker
+compose.yaml                   <- common/compose.yaml when opt.docker
+database/schema.sql            <- common/schema.sql when db.sql
+
+# shared web front end
+public/@@{p.slug}.html         <- web/page.html for p in pages when web
+public/record.html             <- web/record.html when web && data
+public/admin.html              <- web/admin.html when web && admin
+public/404.html                <- web/404.html when web
+public/css/style.css           <- web/style.css when web
+public/js/app.js               <- web/app.js when web
+public/js/schema.js            <- web/schema.js when web
+public/manifest.webmanifest    <- web/manifest.webmanifest when web
+public/sw.js                   <- web/sw.js when web && local
+
+# Python
+main.py                        <- python/main.py when lang.python
+app/__init__.py                <- python/init.py when lang.python
+app/core.py                    <- python/core.py when lang.python && cmds
+app/config.py                  <- python/config.py when lang.python && !gui
+app/cli.py                     <- python/cli.py when lang.python && kind.cli
+app/tui.py                     <- python/tui.py when lang.python && kind.tui
+app/gui.py                     <- python/gui.py when lang.python && gui
+app/server.py                  <- python/server.py when lang.python && web
+app/store.py                   <- python/store.py when lang.python && data
+requirements.txt               <- python/requirements.txt when lang.python
+pyproject.toml                 <- python/pyproject.toml when lang.python
+
+# JavaScript and TypeScript share templates; @@{src} is js or ts
+src/main.@@{src}               <- js/main when node && !gui
+src/core.@@{src}               <- js/core when node && cmds
+src/config.@@{src}             <- js/config when node && !gui
+src/cli.@@{src}                <- js/cli when node && kind.cli
+src/tui.@@{src}                <- js/tui when node && kind.tui
+src/server.@@{src}             <- js/server when node && web
+src/store.@@{src}              <- js/store when node && data
+src/main.@@{src}               <- js/electron when node && gui
+src/preload.cjs                <- js/preload.cjs when node && gui
+ui/index.html                  <- js/gui.html when node && gui
+ui/style.css                   <- js/gui.css when node && gui
+ui/renderer.js                 <- js/gui.js when node && gui
+package.json                   <- js/package.json when node
+tsconfig.json                  <- js/tsconfig.json when lang.ts
+
+# Go
+main.go                        <- go/main.go when lang.go
+core.go                        <- go/core.go when lang.go && cmds
+config.go                      <- go/config.go when lang.go && !gui
+cli.go                         <- go/cli.go when lang.go && kind.cli
+tui.go                         <- go/tui.go when lang.go && kind.tui
+gui.go                         <- go/gui.go when lang.go && gui
+server.go                      <- go/server.go when lang.go && web
+store.go                       <- go/store.go when lang.go && data
+go.mod                         <- go/go.mod when lang.go
+
+# Rust
+src/main.rs                    <- rust/main.rs when lang.rust
+src/core.rs                    <- rust/core.rs when lang.rust && cmds
+src/json.rs                    <- rust/json.rs when lang.rust && (web || need.json)
+src/sha256.rs                  <- rust/sha256.rs when lang.rust && (auth || need.sha)
+src/config.rs                  <- rust/config.rs when lang.rust && (web || kind.cli)
+src/cli.rs                     <- rust/cli.rs when lang.rust && kind.cli
+src/tui.rs                     <- rust/tui.rs when lang.rust && kind.tui
+src/gui.rs                     <- rust/gui.rs when lang.rust && gui
+src/server.rs                  <- rust/server.rs when lang.rust && web
+src/store.rs                   <- rust/store.rs when lang.rust && data
+Cargo.toml                     <- rust/Cargo.toml when lang.rust
+
+# Java
+src/app/Main.java              <- java/Main.java when lang.java
+src/app/Core.java              <- java/Core.java when lang.java && cmds
+src/app/Json.java              <- java/Json.java when lang.java && (web || need.json)
+src/app/Config.java            <- java/Config.java when lang.java && (web || kind.cli)
+src/app/Cli.java               <- java/Cli.java when lang.java && kind.cli
+src/app/Tui.java               <- java/Tui.java when lang.java && kind.tui
+src/app/Gui.java               <- java/Gui.java when lang.java && gui
+src/app/Server.java            <- java/Server.java when lang.java && web
+src/app/Store.java             <- java/Store.java when lang.java && data
+
+# PHP
+public/index.php               <- php/index.php when lang.php && web
+public/.htaccess               <- php/htaccess when lang.php && web
+app.php                        <- php/app.php when lang.php && term
+src/core.php                   <- php/core.php when lang.php && cmds
+src/config.php                 <- php/config.php when lang.php
+src/serve.php                  <- php/serve.php when lang.php && web
+src/store.php                  <- php/store.php when lang.php && data
+src/cli.php                    <- php/cli.php when lang.php && kind.cli
+src/tui.php                    <- php/tui.php when lang.php && kind.tui
+composer.json                  <- php/composer.json when lang.php
+
+# C
+src/main.c                     <- c/main.c when lang.c
+src/util.c                     <- c/util.c when lang.c
+src/util.h                     <- c/util.h when lang.c
+src/core.c                     <- c/core.c when lang.c && cmds
+src/core.h                     <- c/core.h when lang.c && cmds
+src/json.c                     <- c/json.c when lang.c && (web || need.json)
+src/json.h                     <- c/json.h when lang.c && (web || need.json)
+src/cli.c                      <- c/cli.c when lang.c && kind.cli
+src/tui.c                      <- c/tui.c when lang.c && kind.tui
+src/gui.c                      <- c/gui.c when lang.c && gui
+src/server.c                   <- c/server.c when lang.c && web
+src/store.c                    <- c/store.c when lang.c && data
+src/store.h                    <- c/store.h when lang.c && data
+CMakeLists.txt                 <- c/CMakeLists.txt when lang.c || lang.cpp
+
+# C++
+src/main.cpp                   <- cpp/main.cpp when lang.cpp
+src/util.hpp                   <- cpp/util.hpp when lang.cpp
+src/core.cpp                   <- cpp/core.cpp when lang.cpp && cmds
+src/core.hpp                   <- cpp/core.hpp when lang.cpp && cmds
+src/json.hpp                   <- cpp/json.hpp when lang.cpp && (web || need.json)
+src/cli.cpp                    <- cpp/cli.cpp when lang.cpp && kind.cli
+src/tui.cpp                    <- cpp/tui.cpp when lang.cpp && kind.tui
+src/gui.cpp                    <- cpp/gui.cpp when lang.cpp && gui
+src/server.cpp                 <- cpp/server.cpp when lang.cpp && web
+src/store.cpp                  <- cpp/store.cpp when lang.cpp && data
+src/store.hpp                  <- cpp/store.hpp when lang.cpp && data

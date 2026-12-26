@@ -1,0 +1,21 @@
+[project]
+name = "@@{app.slug}"
+version = "@@{app.version|json}"
+description = "@@{app.tagline|json}"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app"]
+py-modules = ["main"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"

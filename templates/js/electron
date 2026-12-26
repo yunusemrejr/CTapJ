@@ -1,0 +1,46 @@
+// Desktop shell: opens the window and gives the page a small, safe set of functions.
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain } from "electron";
+@@if cmds
+import { run } from "./core.@@{src}";
+@@if lang.ts
+import type { Args } from "./core.ts";
+@@end
+@@end
+
+const ROOT = join(import.meta.dirname, "..");
+
+function open() {
+  const win = new BrowserWindow({
+    width: @@{win.w}, height: @@{win.h}, minWidth: 520, minHeight: 360, useContentSize: true,
+    title: "@@{app.name|json}", icon: join(ROOT, "ui", "icon.png"), backgroundColor: "@@{brand.bg}",
+    webPreferences: { preload: join(ROOT, "src", "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  void win.loadFile(join(ROOT, "ui", "index.html"));
+}
+@@if cmds
+
+ipcMain.handle("run", async (_e, command@@{?lang.ts:: string}, args@@{?lang.ts:: Args}) => {
+  try { return await run(command, args); } catch (err) { return "Error: " + (err@@{?lang.ts: as Error}).message; }
+});
+@@end
+ipcMain.handle("open", async () => {
+  const r = await dialog.showOpenDialog({ properties: ["openFile"] });
+  return r.canceled ? null : readFile(r.filePaths[0], "utf8");
+});
+ipcMain.handle("save", async (_e, text@@{?lang.ts:: string}) => {
+  const r = await dialog.showSaveDialog({});
+  if (!r.canceled && r.filePath) await writeFile(r.filePath, text);
+});
+ipcMain.handle("copy", (_e, text@@{?lang.ts:: string}) => clipboard.writeText(text));
+ipcMain.handle("about", () => dialog.showMessageBox({ title: "@@{app.name|json}", message: "@@{app.name|json} @@{app.version|json}", detail: "@@{app.author|json}" }));
+ipcMain.handle("quit", () => app.quit());
+
+Menu.setApplicationMenu(null);
+await app.whenReady();
+open();
+app.on("window-all-closed", () => app.quit());
+app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) open(); });

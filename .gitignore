@@ -1,0 +1,11 @@
+build/
+*.o
+*.zip
+*.tar
+*.tar.gz
+*.ctapj
+.DS_Store
+*.swp
+*~
+__pycache__/
+*.pyc

@@ -1,0 +1,66 @@
+{
+  "name": "@@{app.slug}",
+  "version": "@@{app.version|json}",
+  "description": "@@{app.tagline|json}",
+  "author": "@@{app.author|json}",
+@@if app.license == 'Proprietary'
+  "license": "UNLICENSED",
+@@else
+  "license": "@@{app.license}",
+@@end
+  "private": true,
+  "type": "module",
+@@if gui
+  "main": "@@{?lang.ts:dist/main.js}@@{?lang.js:src/main.js}",
+@@elif term
+  "bin": { "@@{app.slug}": "src/main.@@{src}" },
+@@end
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+@@if gui
+    "start": "@@{?lang.ts:tsc && }electron .",
+    "package": "@@{?lang.ts:tsc && }electron-builder --publish never",
+@@else
+    "start": "node src/main.@@{src}",
+@@end
+@@if lang.ts
+    "check": "tsc@@{?!gui: --noEmit}"
+@@else
+    "check": "node --check src/main.js"
+@@end
+  },
+@@if gui
+  "build": {
+    "appId": "@@{app.id|json}",
+    "productName": "@@{app.name|json}",
+    "files": ["@@{?lang.ts:dist}@@{?lang.js:src}/**", "src/preload.cjs", "ui/**"],
+    "linux": { "target": "AppImage", "icon": "ui/icon.png" },
+    "mac": { "target": "dmg", "icon": "ui/icon.png" },
+    "win": { "target": "nsis", "icon": "ui/icon.png" }
+  },
+@@end
+  "dependencies": {
+@@if db.postgres
+    "pg": "^8.16.0"
+@@elif db.my
+    "mysql2": "^3.14.0"
+@@elif db.mssql
+    "mssql": "^11.0.0"
+@@end
+  },
+  "devDependencies": {
+@@if gui
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"@@{?lang.ts:,}
+@@end
+@@if lang.ts
+@@if db.postgres
+    "@types/pg": "^8.15.0",
+@@elif db.mssql
+    "@types/mssql": "^9.1.0",
+@@end
+    "@types/node": "^24.0.0",
+    "typescript": "~@@{lang.ver}.0"
+@@end
+  }
+}

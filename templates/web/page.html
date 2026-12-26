@@ -1,0 +1,172 @@
+@@include web/head.html
+@@if p.home
+<title>@@{app.name|html}: @@{app.tagline|html}</title>
+@@else
+<title>@@{p.title|html} · @@{app.name|html}</title>
+@@end
+</head>
+@@include web/nav.html
+@@for b in p.blocks
+@@if b.type == 'hero'
+<section class="hero @@{b.tone}@@{?b.center: center}@@{?b.image: split}">
+  <div class="wrap">
+    <div>
+      <h1>@@{b.title|html}</h1>
+@@if b.text
+      <p class="lead">@@{b.text|html|br}</p>
+@@end
+@@if b.button
+      <a class="btn" href="@@{b.link|html}">@@{b.button|html}</a>
+@@end
+    </div>
+@@if b.image
+    <img src="/img/@@{b.image|html}" alt="">
+@@end
+  </div>
+</section>
+@@elif b.type == 'features'
+<section class="@@{b.tone}@@{?b.center: center}">
+  <div class="wrap">
+    <h2>@@{b.title|html}</h2>
+    <ul class="grid features">
+@@for i in b.items
+      <li><h3>@@{i.a|html}</h3><p>@@{i.b|html}</p></li>
+@@end
+    </ul>
+  </div>
+</section>
+@@elif b.type == 'text'
+<section class="@@{b.tone}@@{?b.center: center}">
+  <div class="wrap narrow">
+    <h2>@@{b.title|html}</h2>
+    <p class="prose">@@{b.text|html|br}</p>
+  </div>
+</section>
+@@elif b.type == 'image'
+<section class="@@{b.tone}">
+  <figure class="wrap">
+    <img src="@@{?b.image:/img/}@@{?!b.image:/logo.png}@@{b.image|html}" alt="@@{b.text|html}">
+@@if b.title
+    <figcaption>@@{b.title|html}</figcaption>
+@@end
+  </figure>
+</section>
+@@elif b.type == 'stats'
+<section class="@@{b.tone}">
+  <dl class="wrap grid stats">
+@@for i in b.items
+    <div><dt>@@{i.b|html}</dt><dd>@@{i.a|html}</dd></div>
+@@end
+  </dl>
+</section>
+@@elif b.type == 'pricing'
+<section class="@@{b.tone}@@{?b.center: center}">
+  <div class="wrap">
+    <h2>@@{b.title|html}</h2>
+    <ul class="grid pricing">
+@@for i in b.items
+      <li><h3>@@{i.a|html}</h3><p class="price">@@{i.b|html}</p><p>@@{i.c|html}</p><a class="btn quiet" href="@@{b.link|html}">@@{b.button|html}</a></li>
+@@end
+    </ul>
+  </div>
+</section>
+@@elif b.type == 'quote'
+<section class="@@{b.tone}">
+  <blockquote class="wrap narrow"><p>@@{b.text|html|br}</p><footer>@@{b.title|html}</footer></blockquote>
+</section>
+@@elif b.type == 'faq'
+<section class="@@{b.tone}">
+  <div class="wrap narrow faq">
+    <h2>@@{b.title|html}</h2>
+@@for i in b.items
+    <details><summary>@@{i.a|html}</summary><p>@@{i.b|html}</p></details>
+@@end
+  </div>
+</section>
+@@elif b.type == 'cta'
+<section class="cta @@{b.tone}@@{?b.center: center}">
+  <div class="wrap">
+    <h2>@@{b.title|html}</h2>
+    <p>@@{b.text|html|br}</p>
+    <a class="btn" href="@@{b.link|html}">@@{b.button|html}</a>
+  </div>
+</section>
+@@elif b.type == 'list'
+<section class="@@{b.tone}" data-list="@@{b.coll.name}">
+  <div class="wrap">
+    <div class="list-head"><h2>@@{b.title|html}</h2><input type="search" placeholder="Search" aria-label="Search @@{b.coll.label|html}"></div>
+@@if b.text
+    <p class="lead">@@{b.text|html|br}</p>
+@@end
+    <div class="records" aria-live="polite"></div>
+    <div class="pager"></div>
+  </div>
+</section>
+@@elif b.type == 'form'
+<section class="@@{b.tone}">
+  <form class="wrap narrow card-form" data-form="@@{b.coll.name}" novalidate>
+    <h2>@@{b.title|html}</h2>
+@@if b.text
+    <p>@@{b.text|html|br}</p>
+@@end
+@@for f in b.coll.fields
+@@if f.type == 'bool'
+    <label class="check"><input type="checkbox" name="@@{f.name}"> @@{f.label|html}</label>
+@@elif f.type == 'long'
+    <label>@@{f.label|html}<textarea name="@@{f.name}" rows="5"@@{?f.required: required}></textarea></label>
+@@else
+    <label>@@{f.label|html}<input type="@@{f.input}" name="@@{f.name}"@@{?f.is_number: step="any"}@@{?f.required: required}></label>
+@@end
+@@end
+    <p class="status" role="status"></p>
+    <button class="btn">@@{b.button|html}</button>
+  </form>
+</section>
+@@elif b.type == 'auth'
+<section class="@@{b.tone}">
+  <form class="wrap slim card-form" data-auth="@@{?b.bind == 'signup':signup}@@{?b.bind != 'signup':login}" novalidate>
+    <h2>@@{b.title|html}</h2>
+@@if b.text
+    <p>@@{b.text|html|br}</p>
+@@end
+@@if b.bind == 'signup'
+    <label>Name<input name="name" autocomplete="name" required></label>
+@@end
+    <label>Email<input type="email" name="email" autocomplete="email" required></label>
+    <label>Password<input type="password" name="password" minlength="8" autocomplete="@@{?b.bind == 'signup':new-password}@@{?b.bind != 'signup':current-password}" required></label>
+    <p class="status" role="status"></p>
+    <button class="btn">@@{b.button|html}</button>
+    <p class="hint">@@{?b.bind == 'signup':Already registered? <a href="/login">Log in</a>}@@{?b.bind != 'signup':No account yet? <a href="/signup">Sign up</a>}</p>
+  </form>
+</section>
+@@elif b.type == 'tool'
+<section class="@@{b.tone}">
+  <form class="wrap narrow card-form" data-tool="@@{b.bind}" novalidate>
+    <h2>@@{b.title|html}</h2>
+    <p>@@{b.text|html|br}</p>
+@@for f in b.params
+@@if f.type == 'long'
+    <label>@@{f.label|html}<textarea name="@@{f.name}" rows="6" spellcheck="false">@@{f.default|html}</textarea></label>
+@@elif f.type == 'yesno'
+    <label class="check"><input type="checkbox" name="@@{f.name}" value="yes"> @@{f.label|html}</label>
+@@elif f.type == 'choice'
+    <label>@@{f.label|html}<select name="@@{f.name}">
+@@for c in f.choices
+      <option>@@{c.v|html}</option>
+@@end
+    </select></label>
+@@else
+    <label>@@{f.label|html}<input name="@@{f.name}" value="@@{f.default|html}"></label>
+@@end
+@@end
+    <button class="btn">@@{b.button|html}</button>
+    <div class="result" hidden><pre class="output" tabindex="0"></pre><button class="btn quiet" type="button" data-copy>Copy result</button></div>
+  </form>
+</section>
+@@elif b.type == 'html'
+<section class="@@{b.tone}"><div class="wrap">
+@@{b.text}
+</div></section>
+@@end
+@@end
+@@include web/foot.html

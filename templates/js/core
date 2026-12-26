@@ -1,0 +1,479 @@
+// What @@{app.name|line} can do.
+//
+// Every ability is a plain function that takes text and returns text. COMMANDS describes
+// them, so the interface can list, document and call them. To add your own: write a
+// function, then add an entry to COMMANDS.
+@@if need.sha
+import { createHash } from "node:crypto";
+@@end
+@@if use.dns_lookup || use.port_scan
+import { lookup } from "node:dns/promises";
+@@end
+@@if use.note_add
+import { appendFileSync } from "node:fs";
+@@end
+@@if need.notes
+import { existsSync, readFileSync } from "node:fs";
+@@end
+@@if use.note_remove
+import { writeFileSync } from "node:fs";
+@@end
+@@if use.replace_in_files
+import { writeFileSync as saveFile } from "node:fs";
+@@end
+@@if use.bulk_rename
+import { renameSync } from "node:fs";
+@@end
+@@if use.hash_file || use.search_text || use.replace_in_files
+import { readFileSync as readBytes } from "node:fs";
+@@end
+@@if need.walk
+import { existsSync as exists, readdirSync, statSync } from "node:fs";
+@@end
+@@if use.port_scan
+import net from "node:net";
+@@end
+@@if use.system_info || need.notes || need.walk || use.hash_file
+import os from "node:os";
+@@end
+@@if need.walk
+import { basename, dirname, join, relative, sep } from "node:path";
+@@elif need.notes
+import { join } from "node:path";
+@@end
+
+@@if lang.ts
+export type Args = Record<string, string>;
+export interface Param { name: string; label: string; type: string; default: string; choices: string[] }
+export interface Command { id: string; name: string; title: string; help: string; params: Param[]; run: (a: Args) => string | Promise<string> }
+
+@@end
+@@if use.find_files || use.search_text || use.port_scan
+const LIMIT = 2000; // most lines any search returns
+@@end
+@@if need.walk || use.hash_file
+
+const home = (path@@{?lang.ts:: string}) => path.replace(/^~(?=$|\/)/, os.homedir());
+@@end
+@@if need.walk
+
+/** Every regular file below a folder, skipping hidden folders and links. */
+function* files(folder@@{?lang.ts:: string})@@{?lang.ts:: Generator<string>} {
+  const root = home(folder || ".");
+  if (!exists(root) || !statSync(root).isDirectory()) throw new Error(`Folder not found: ${root}`);
+  const walk = function* (dir@@{?lang.ts:: string})@@{?lang.ts:: Generator<string>} {
+    const all = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const e of all) if (e.isFile()) yield join(dir, e.name);
+    for (const e of all) if (e.isDirectory() && !e.name.startsWith(".")) yield* walk(join(dir, e.name));
+  };
+  yield* walk(root);
+}
+@@end
+@@if use.find_files || use.disk_usage
+
+function size(n@@{?lang.ts:: number})@@{?lang.ts:: string} {
+  if (n < 1024) return n + " B";
+  const units = ["KB", "MB", "GB", "TB"];
+  let i = -1;
+  do { n /= 1024; i++; } while (n >= 1024 && i < 3);
+  return n.toFixed(1) + " " + units[i];
+}
+@@end
+@@if use.search_text || use.replace_in_files
+
+/** File content, or null for binary files and anything unreadable. */
+function readText(path@@{?lang.ts:: string})@@{?lang.ts:: string | null} {
+  try {
+    const data = readBytes(path);
+    if (data.subarray(0, 4096).includes(0)) return null;
+    const text = data.toString("utf8");
+    return Buffer.byteLength(text) === data.length ? text : null; // leave other encodings alone
+  } catch { return null; }
+}
+@@end
+@@if need.csv
+
+/** Header and rows. The separator (comma, semicolon or tab) is detected. */
+function table(text@@{?lang.ts:: string})@@{?lang.ts:: { head: string[]; rows: string[][] }} {
+  const first = text.split("\n", 1)[0];
+  const sepChar = [",", ";", "\t"].reduce((best, c) => (first.split(c).length > first.split(best).length ? c : best));
+  const rows@@{?lang.ts:: string[][]} = [];
+  let row@@{?lang.ts:: string[]} = [], cell = "", quoted = false;
+  const endRow = () => { row.push(cell); if (row.length > 1 || row[0] !== "") rows.push(row); row = []; cell = ""; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (c === '"' && cell === "") quoted = true;
+    else if (c === sepChar) { row.push(cell); cell = ""; }
+    else if (c === "\n") endRow();
+    else if (c !== "\r") cell += c;
+  }
+  if (cell !== "" || row.length) endRow();
+  const head = rows.shift();
+  if (!head) throw new Error("Paste a table with a header row first.");
+  return { head, rows: rows.map((r) => [...r, ...Array(Math.max(0, head.length - r.length)).fill("")]) };
+}
+const isNumber = (s@@{?lang.ts:: string}) => s.trim() !== "" && Number.isFinite(Number(s));
+@@end
+@@if use.json_to_csv || use.csv_filter || use.csv_sort
+const writeCsv = (rows@@{?lang.ts:: string[][]}) => rows.map((r) => r.map((c) => (/[",\r\n]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c)).join(",") + "\n").join("");
+@@end
+@@if use.csv_filter || use.csv_sort
+
+function column(head@@{?lang.ts:: string[]}, name@@{?lang.ts:: string})@@{?lang.ts:: number} {
+  const i = head.findIndex((h) => h.trim().toLowerCase() === name.trim().toLowerCase());
+  if (i < 0) throw new Error(`No column named '${name}'. Columns: ${head.join(", ")}`);
+  return i;
+}
+@@end
+@@if use.http_request
+
+async function http_request({ method, url, headers, body }@@{?lang.ts:: Args})@@{?lang.ts:: Promise<string>} {
+  if (!url.includes("://")) url = "https://" + url;
+  if (!/^https?:/i.test(url)) throw new Error("Only http and https addresses are supported.");
+  const list@@{?lang.ts:: [string, string][]} = [["User-Agent", "@@{app.slug}/@@{app.version}"]];
+  for (const line of headers.split("\n")) {
+    const at = line.indexOf(":");
+    if (at > 0) list.push([line.slice(0, at).trim(), line.slice(at + 1).trim()]);
+  }
+  if (body && !list.some(([k]) => k.toLowerCase() === "content-type")) list.push(["Content-Type", "{[".includes(body[0]) ? "application/json" : "text/plain"]);
+  let res;
+  try {
+    res = await fetch(url, { method: method.toUpperCase() || "GET", headers: list, body: body || undefined, signal: AbortSignal.timeout(30_000) });
+  } catch (err) {
+    const e = err @@{?lang.ts:as Error & { cause?: { message?: string } }};
+    throw new Error(`Request failed: ${e.cause?.message || e.message}`);
+  }
+  const head = [...res.headers].map(([k, v]) => `${k}: ${v}`).join("\n");
+  return `HTTP ${res.status} ${res.statusText}\n${head}\n\n${await res.text()}`;
+}
+@@end
+@@if use.port_scan
+
+async function port_scan({ host, ports }@@{?lang.ts:: Args})@@{?lang.ts:: Promise<string>} {
+  const wanted@@{?lang.ts:: number[]} = [];
+  for (const part of ports.replaceAll(" ", "").split(",").filter(Boolean)) {
+    const [low, high] = part.split("-").map(Number);
+    if (!Number.isInteger(low)) throw new Error(`Not a port: ${part}`);
+    for (let p = low; p <= (high || low) && wanted.length < LIMIT; p++) if (p > 0 && p < 65536) wanted.push(p);
+  }
+  const { address } = await lookup(host, { family: 4 }).catch(() => { throw new Error(`No address found for ${host}`); });
+  const answers = (port@@{?lang.ts:: number}) => new Promise@@{?lang.ts:<boolean>}((done) => {
+    const s = net.connect({ host: address, port });
+    const end = (ok@@{?lang.ts:: boolean}) => { s.destroy(); done(ok); };
+    s.setTimeout(600, () => end(false)).once("connect", () => end(true)).once("error", () => end(false));
+  });
+  const open@@{?lang.ts:: number[]} = [];
+  for (let i = 0; i < wanted.length; i += 64) {
+    const batch = wanted.slice(i, i + 64), ok = await Promise.all(batch.map(answers));
+    open.push(...batch.filter((_, k) => ok[k]));
+  }
+  return [...open.map((p) => `${p}\topen`), `${open.length} of ${wanted.length} ports open on ${host} (${address})`].join("\n");
+}
+@@end
+@@if use.dns_lookup
+
+async function dns_lookup({ host }@@{?lang.ts:: Args})@@{?lang.ts:: Promise<string>} {
+  const found = await lookup(host.trim(), { all: true }).catch(() => { throw new Error(`No address found for ${host}`); });
+  return [...new Set(found.map((f) => f.address))].sort().join("\n");
+}
+@@end
+@@if use.find_files
+
+function find_files({ dir, pattern }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const hits@@{?lang.ts:: string[]} = [];
+  for (const path of files(dir)) {
+    if (!basename(path).toLowerCase().includes(pattern.toLowerCase())) continue;
+    hits.push(`${path}\t${size(statSync(path).size)}`);
+    if (hits.length >= LIMIT) break;
+  }
+  return [...hits, `${hits.length} files`].join("\n");
+}
+@@end
+@@if use.search_text
+
+function search_text({ dir, query }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  if (!query) throw new Error("Enter the text to search for.");
+  const hits@@{?lang.ts:: string[]} = [];
+  for (const path of files(dir)) {
+    const text = readText(path);
+    if (!text?.includes(query)) continue;
+    text.split("\n").forEach((line, i) => { if (line.includes(query) && hits.length < LIMIT) hits.push(`${path}:${i + 1}: ${line.trim().slice(0, 200)}`); });
+  }
+  return [...hits, `${hits.length} matches`].join("\n");
+}
+@@end
+@@if use.bulk_rename
+
+function bulk_rename({ dir, find, replace, apply }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  if (!find || replace.includes("/")) throw new Error("Enter the text to find. The new text cannot contain a slash.");
+  const lines@@{?lang.ts:: string[]} = [];
+  let count = 0;
+  for (const path of [...files(dir)]) {
+    if (!basename(path).includes(find)) continue;
+    const target = join(dirname(path), basename(path).replaceAll(find, () => replace));
+    if (exists(target)) { lines.push(`skipped, already exists: ${target}`); continue; }
+    lines.push(`${path} -> ${basename(target)}`);
+    count++;
+    if (apply === "yes") renameSync(path, target);
+  }
+  return [...lines, `${count} files ` + (apply === "yes" ? "renamed" : "would be renamed. Turn on 'Apply changes' to do it.")].join("\n");
+}
+@@end
+@@if use.replace_in_files
+
+function replace_in_files({ dir, find, replace, apply }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  if (!find) throw new Error("Enter the text to find.");
+  const lines@@{?lang.ts:: string[]} = [];
+  let total = 0;
+  for (const path of files(dir)) {
+    const text = readText(path);
+    const count = text ? text.split(find).length - 1 : 0;
+    if (!text || !count) continue;
+    lines.push(`${path}: ${count}`);
+    total += count;
+    if (apply === "yes") saveFile(path, text.replaceAll(find, () => replace));
+  }
+  return [...lines, `${total} matches ` + (apply === "yes" ? "replaced" : "would be replaced. Turn on 'Apply changes' to do it.")].join("\n");
+}
+@@end
+@@if use.hash_file
+
+function hash_file({ path }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  return `${createHash("sha256").update(readBytes(home(path))).digest("hex")}  ${path}`;
+}
+@@end
+@@if use.disk_usage
+
+function disk_usage({ dir }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const root = home(dir || "."), sizes = new Map@@{?lang.ts:<string, number>}();
+  let total = 0;
+  for (const path of files(dir)) {
+    const parts = relative(root, path).split(sep), name = parts[0] + (parts.length > 1 ? "/" : ""), n = statSync(path).size;
+    sizes.set(name, (sizes.get(name) ?? 0) + n);
+    total += n;
+  }
+  const lines = [...sizes].sort((a, b) => b[1] - a[1]).map(([name, n]) => `${size(n).padStart(10)}  ${name}`);
+  return [...lines, `${size(total).padStart(10)}  total`].join("\n");
+}
+@@end
+@@if use.json_format
+
+function json_format({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  return JSON.stringify(JSON.parse(text), null, 2);
+}
+@@end
+@@if use.markdown_to_html
+
+function markdown_to_html({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const esc = (s@@{?lang.ts:: string}) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
+  const inline = (s@@{?lang.ts:: string}) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>")
+    .replace(/\[([^\]]+)\]\(((?:https?:|\/|#|mailto:)[^)\s]*)\)/g, '<a href="$2">$1</a>');
+  const out@@{?lang.ts:: string[]} = [];
+  let para@@{?lang.ts:: string[]} = [], inList = false, inCode = false;
+  const flush = () => {
+    if (para.length) out.push("<p>" + inline(para.join(" ")) + "</p>");
+    if (inList) out.push("</ul>");
+    para = []; inList = false;
+  };
+  for (const line of text.replace(/\n$/, "").split("\n")) {
+    let m;
+    if (line.startsWith("```")) { flush(); out.push(inCode ? "</code></pre>" : "<pre><code>"); inCode = !inCode; }
+    else if (inCode) out.push(esc(line));
+    else if ((m = /^(#{1,6})\s+(.*)/.exec(line))) { flush(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); }
+    else if ((m = /^\s*[-*]\s+(.*)/.exec(line))) { if (!inList) { flush(); out.push("<ul>"); inList = true; } out.push(`<li>${inline(m[1])}</li>`); }
+    else if (line.trim()) para.push(line.trim());
+    else flush();
+  }
+  flush();
+  return out.join("\n");
+}
+@@end
+@@if use.text_stats
+
+function text_stats({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const words = text.split(/\s+/).filter(Boolean).length, lines = text === "" ? 0 : text.replace(/\n$/, "").split("\n").length;
+  return `Lines\t${lines}\nWords\t${words}\nCharacters\t${[...text].length}\nBytes\t${Buffer.byteLength(text)}\nReading time\t${Math.max(1, Math.round(words / 220))} min`;
+}
+@@end
+@@if use.sort_lines
+
+function sort_lines({ text, unique }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const lines = text.replace(/\n$/, "").split("\n");
+  return (unique === "yes" ? [...new Set(lines)] : lines).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("\n");
+}
+@@end
+@@if use.json_to_yaml
+
+function json_to_yaml({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const scalar = (v@@{?lang.ts:: unknown}) => typeof v === "string" && /^[A-Za-z_][A-Za-z0-9_ ./@-]*$/.test(v) && v.trim() === v && !/^(true|false|null|yes|no|on|off)$/i.test(v) ? v : JSON.stringify(v);
+  const nested = (v@@{?lang.ts:: unknown})@@{?lang.ts:: v is object} => typeof v === "object" && v !== null && Object.keys(v).length > 0;
+  const write = (v@@{?lang.ts:: object}, pad@@{?lang.ts:: string})@@{?lang.ts:: string[]} => {
+    const out@@{?lang.ts:: string[]} = [];
+    for (const [key, x] of Object.entries(v)) {
+      const list = Array.isArray(v), lead = list ? "-" : scalar(key) + ":";
+      if (!nested(x)) { out.push(`${pad}${lead} ${scalar(x)}`); continue; }
+      const inner = write(x, pad + "  ");
+      if (list) out.push(pad + "- " + inner[0].trimStart(), ...inner.slice(1)); // first member next to the dash
+      else out.push(pad + lead, ...inner);
+    }
+    return out;
+  };
+  const data = JSON.parse(text);
+  return nested(data) ? write(data, "").join("\n") : scalar(data);
+}
+@@end
+@@if use.csv_to_json
+
+function csv_to_json({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const { head, rows } = table(text);
+  const value = (s@@{?lang.ts:: string}) => (isNumber(s) && !/^-?0\d/.test(s) ? Number(s) : s);
+  return JSON.stringify(rows.map((r) => Object.fromEntries(head.map((h, i) => [h, value(r[i])]))), null, 2);
+}
+@@end
+@@if use.json_to_csv
+
+function json_to_csv({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data) || data.some((x) => typeof x !== "object" || x === null || Array.isArray(x))) throw new Error('Expected an array of objects, like [{"name": "Ada"}].');
+  const head = [...new Set(data.flatMap((row) => Object.keys(row)))];
+  const cell = (v@@{?lang.ts:: unknown}) => (v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v));
+  return writeCsv([head, ...data.map((row) => head.map((k) => cell(row[k])))]);
+}
+@@end
+@@if use.base64_encode
+
+function base64_encode({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  return Buffer.from(text).toString("base64");
+}
+@@end
+@@if use.base64_decode
+
+function base64_decode({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const s = text.replace(/\s+/g, "");
+  if (s.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw new Error("This is not valid Base64.");
+  return Buffer.from(s, "base64").toString("utf8");
+}
+@@end
+@@if use.url_encode
+
+function url_encode({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  return encodeURIComponent(text).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+}
+@@end
+@@if use.hash_text
+
+function hash_text({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  return createHash("sha256").update(text).digest("hex");
+}
+@@end
+@@if use.timestamp
+
+function timestamp({ value }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  value = value.trim();
+  if (/^-?\d+$/.test(value)) return new Date(Number(value) * 1000).toISOString().slice(0, 19).replace("T", " ") + " UTC";
+  const t = Date.parse(value.replace(" UTC", "").replace(" ", "T") + (value.length > 10 ? "Z" : ""));
+  if (Number.isNaN(t)) throw new Error("Use Unix seconds or YYYY-MM-DD HH:MM:SS.");
+  return String(t / 1000);
+}
+@@end
+@@if use.csv_stats
+
+function csv_stats({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const { head, rows } = table(text), out = ["column\tfilled\tempty\tmin\tmax\tmean"];
+  head.forEach((name, i) => {
+    const cells = rows.map((r) => r[i]).filter((c) => c !== "");
+    let low = "", high = "", mean = "-";
+    if (cells.length && cells.every(isNumber)) {
+      const n = cells.map(Number);
+      low = String(n.reduce((a, b) => Math.min(a, b))); high = String(n.reduce((a, b) => Math.max(a, b)));
+      mean = String(Number((n.reduce((a, b) => a + b, 0) / n.length).toPrecision(4)));
+    } else if (cells.length) { low = cells.reduce((a, b) => (b < a ? b : a)); high = cells.reduce((a, b) => (b > a ? b : a)); }
+    out.push([name, cells.length, rows.length - cells.length, low, high, mean].join("\t"));
+  });
+  return [...out, `${rows.length} rows`].join("\n");
+}
+@@end
+@@if use.csv_filter
+
+function csv_filter({ text, column: name, contains }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const { head, rows } = table(text), i = column(head, name);
+  return writeCsv([head, ...rows.filter((r) => r[i].toLowerCase().includes(contains.toLowerCase()))]);
+}
+@@end
+@@if use.csv_sort
+
+function csv_sort({ text, column: name, order }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const { head, rows } = table(text), i = column(head, name);
+  // Numbers first, in numeric order, then text.
+  const compare = (a@@{?lang.ts:: string}, b@@{?lang.ts:: string}) => (isNumber(a) && isNumber(b) ? Number(a) - Number(b) : isNumber(a) ? -1 : isNumber(b) ? 1 : a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0);
+  rows.sort((a, b) => compare(a[i], b[i]) * (order === "desc" ? -1 : 1));
+  return writeCsv([head, ...rows]);
+}
+@@end
+@@if use.system_info
+
+function system_info()@@{?lang.ts:: string} {
+  return `System\t${os.type()} ${os.release()}\nMachine\t${os.arch()}\nProcessors\t${os.cpus().length}\nHost\t${os.hostname()}\nRuntime\tNode.js ${process.versions.node}\nFolder\t${process.cwd()}`;
+}
+@@end
+@@if need.notes
+
+const NOTES = join(os.homedir(), ".@@{app.slug}-notes.txt");
+const notes = () => (existsSync(NOTES) ? readFileSync(NOTES, "utf8").split("\n").filter(Boolean) : []);
+@@end
+@@if use.note_add
+
+function note_add({ text }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  if (!text.trim()) throw new Error("The note is empty.");
+  appendFileSync(NOTES, text.trim().split(/\s+/).join(" ") + "\n");
+  return `Saved as note ${notes().length}.`;
+}
+@@end
+@@if use.note_list
+
+function note_list()@@{?lang.ts:: string} {
+  return notes().map((n, i) => `${i + 1}\t${n}`).join("\n") || "No notes yet.";
+}
+@@end
+@@if use.note_remove
+
+function note_remove({ number }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
+  const all = notes(), i = Number(number);
+  if (!(i >= 1 && i <= all.length)) throw new Error(`There is no note ${number}.`);
+  const [gone] = all.splice(i - 1, 1);
+  writeFileSync(NOTES, all.map((n) => n + "\n").join(""));
+  return `Removed: ${gone}`;
+}
+@@end
+@@for c in cmds
+@@if c.custom
+
+/** @@{c.help|line} */
+function @@{c.id}(@@{?c.params:args}@@{?c.params && lang.ts:: Args})@@{?lang.ts:: string} {
+  // Your code goes here. As a start it fills the text below with the values entered.
+  let out = "@@{c.template|json}";
+@@for p in c.params
+  out = out.replaceAll("{@@{p.name}}", () => args["@@{p.name}"]);
+@@end
+  return out;
+}
+@@end
+@@end
+
+export const COMMANDS@@{?lang.ts:: Command[]} = [
+@@for c in cmds
+  { id: "@@{c.id}", name: "@@{c.name}", title: "@@{c.title|json}", help: "@@{c.help|json}", run: @@{c.id}, params: [
+@@for p in c.params
+    { name: "@@{p.name}", label: "@@{p.label|json}", type: "@@{p.type}", default: "@@{p.default|json}", choices: "@@{p.choice_list}".split(",") },
+@@end
+  ] },
+@@end
+];
+
+/** Runs a command by id or name. Missing values fall back to their defaults. */
+export async function run(command@@{?lang.ts:: string}, args@@{?lang.ts:: Args})@@{?lang.ts:: Promise<string>} {
+  const c = COMMANDS.find((x) => x.id === command || x.name === command);
+  if (!c) throw new Error(`Unknown command: ${command}`);
+  return c.run(Object.fromEntries(c.params.map((p) => [p.name, String(args[p.name] ?? p.default)])));
+}

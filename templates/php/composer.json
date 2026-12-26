@@ -1,0 +1,19 @@
+{
+  "name": "app/@@{app.slug}",
+  "description": "@@{app.tagline|json}",
+  "version": "@@{app.version|json}",
+  "license": "@@{?app.license == 'Proprietary':proprietary}@@{?app.license != 'Proprietary':see LICENSE}",
+  "require": {
+    "php": ">=8.2",
+@@if db.sqlite
+    "ext-pdo_sqlite": "*",
+@@elif db.postgres
+    "ext-pdo_pgsql": "*",
+@@elif db.my
+    "ext-pdo_mysql": "*",
+@@elif db.mssql
+    "ext-pdo_sqlsrv": "*",
+@@end
+    "ext-mbstring": "*"
+  }
+}

@@ -1,0 +1,29 @@
+[package]
+name = "@@{app.slug}"
+version = "@@{app.version|json}"
+description = "@@{app.tagline|json}"
+authors = ["@@{app.author|json}"]
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+@@if gui
+eframe = "0.31"
+rfd = "0.15"
+@@end
+@@if db.sqlite
+rusqlite = { version = "0.37", features = ["bundled"] }
+@@elif db.postgres
+postgres = "0.19"
+@@elif db.my
+mysql = "26"
+@@elif db.mssql
+tiberius = "0.12"
+tokio = { version = "1", features = ["net", "rt"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+@@end
+
+[profile.release]
+strip = true
+lto = "thin"

@@ -1,0 +1,7 @@
+# Apache: serve existing files, send everything else to index.php
+Options -Indexes
+DirectoryIndex index.html
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+RewriteRule ^ index.php [L]

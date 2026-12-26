@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>@@{app.name|html}</title>
+<link rel="stylesheet" href="style.css">
+<script src="renderer.js" defer></script>
+</head>
+<body>
+@@if win.side != '0'
+<aside><h1>@@{app.name|html}</h1><nav>
+@@for p in pages
+<button data-goto="@@{p.slug}">@@{p.title|html}</button>
+@@end
+</nav></aside>
+@@end
+<main>
+@@for p in pages
+<section id="@@{p.slug}"@@{?!p.first: hidden}>
+@@for b in p.blocks
+@@if b.type == 'heading'
+<h2 style="@@{b.css}">@@{b.title|html}</h2>
+@@elif b.type == 'label'
+<p style="@@{b.css}">@@{b.title|html}</p>
+@@elif b.type == 'input'
+<input name="@@{b.name}" value="@@{b.text|html}" style="@@{b.css}">
+@@elif b.type == 'area'
+<textarea name="@@{b.name}" spellcheck="false" style="@@{b.css}">@@{b.text|html}</textarea>
+@@elif b.type == 'select'
+<select name="@@{b.name}" style="@@{b.css}">
+@@for i in b.items
+<option>@@{i.v|html}</option>
+@@end
+</select>
+@@elif b.type == 'check'
+<label style="@@{b.css}"><input type="checkbox" name="@@{b.name}"> @@{b.title|html}</label>
+@@elif b.type == 'button'
+<button class="@@{b.tone}" data-action="@@{b.action}" data-arg="@@{b.arg}" style="@@{b.css}">@@{b.title|html}</button>
+@@elif b.type == 'picture'
+<img src="icon.png" alt="" style="@@{b.css}">
+@@elif b.type == 'line'
+<hr style="@@{b.css}">
+@@else
+<div class="panel" style="@@{b.css}"></div>
+@@end
+@@end
+</section>
+@@end
+</main>
+</body>
+</html>

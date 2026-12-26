@@ -1,0 +1,289 @@
+// HTTP server: static files from public/ and a JSON API under /api/.
+//
+// GET    /api/health                      is the server up?
+@@if auth
+// GET    /api/me                          the signed-in user
+// POST   /api/signup, /api/login, /api/logout
+@@end
+@@if data
+// GET    /api/c/<collection>              list: ?q= &page= &size= &parent=
+// POST   /api/c/<collection>              create
+// GET    /api/c/<collection>/<id>         read   (PUT changes, DELETE deletes)
+@@end
+@@if tools
+// POST   /api/tools/<ability>             run a function from core.@@{src}
+@@end
+@@if auth
+import { createHmac, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { promisify } from "node:util";
+@@elif data
+import { randomBytes } from "node:crypto";
+@@end
+@@if local
+import { spawn } from "node:child_process";
+@@end
+import { readFile, stat } from "node:fs/promises";
+import http from "node:http";
+@@if lang.ts
+import type { IncomingMessage, ServerResponse } from "node:http";
+@@end
+import { extname, join, sep } from "node:path";
+import { @@{?auth:DATA, }NAME, ROOT, VERSION, get } from "./config.@@{src}";
+@@if tools
+import { run } from "./core.@@{src}";
+@@end
+@@if data
+import { SCHEMA, Store } from "./store.@@{src}";
+@@if lang.ts
+import type { Row } from "./store.ts";
+@@end
+
+const store = new Store();
+@@end
+const PUBLIC = join(ROOT, "public");
+const TYPES@@{?lang.ts:: Record<string, string>} = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".bmp": "image/bmp", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8" };
+const HEADERS = {
+  "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "SAMEORIGIN",
+  "Content-Security-Policy": "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com",
+};
+
+/** An error the visitor should see, with its HTTP status. */
+class Problem extends Error {
+  status@@{?lang.ts:: number};
+  constructor(status@@{?lang.ts:: number}, message@@{?lang.ts:: string}) {
+    super(message);
+    this.status = status;
+  }
+}
+@@if auth
+
+// ---- accounts ------------------------------------------------------------------------------
+const WEEK = 7 * 24 * 3600;
+const derive = promisify(pbkdf2);
+const attempts = new Map@@{?lang.ts:<string, number[]>}();
+const now = () => Math.floor(Date.now() / 1000);
+
+/** Signs session cookies. Created on first start and kept in data/secret.key. */
+function secret()@@{?lang.ts:: string} {
+  const file = join(DATA, "secret.key");
+  if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
+  return readFileSync(file, "utf8").trim();
+}
+const SECRET = secret();
+
+const same = (a@@{?lang.ts:: string}, b@@{?lang.ts:: string}) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const sign = (body@@{?lang.ts:: string}) => createHmac("sha256", SECRET).update(body).digest("hex");
+
+async function hashPassword(password@@{?lang.ts:: string}, salt = randomBytes(16))@@{?lang.ts:: Promise<string>} {
+  return salt.toString("hex") + "$" + (await derive(password, salt, 600_000, 32, "sha256")).toString("hex");
+}
+function makeToken(id@@{?lang.ts:: string})@@{?lang.ts:: string} {
+  const body = `${id}.${now() + WEEK}`;
+  return `${body}.${sign(body)}`;
+}
+async function readToken(token@@{?lang.ts:: string})@@{?lang.ts:: Promise<Row | null>} {
+  const [id, until, mark] = token.split(".");
+  if (!mark || !same(sign(`${id}.${until}`), mark) || Number(until) < now()) return null;
+  return (await store.find("users", { id })).items[0] ?? null;
+}
+const publicUser = (u@@{?lang.ts:: Row | null}) => u && { id: u.id, name: u.name, email: u.email, role: u.role };
+
+async function signup(v@@{?lang.ts:: Record<string, unknown>})@@{?lang.ts:: Promise<Row>} {
+  const name = String(v.name ?? "").trim().slice(0, 80), email = String(v.email ?? "").trim().toLowerCase().slice(0, 200), password = String(v.password ?? "");
+  if (!name || !email.includes("@")) throw new Problem(400, "Enter your name and a valid email address.");
+  if (password.length < 8) throw new Problem(400, "Use a password with at least 8 characters.");
+  const hash = await hashPassword(password);
+  if ((await store.find("users", { email })).total) throw new Problem(409, "This email address is already registered.");
+  const role = (await store.find("users", {})).total ? "user" : "admin"; // the first account runs the site
+  const user = { id: randomBytes(12).toString("hex"), name, email, password: hash, role, created_at: now() };
+  await store.insert("users", user);
+  return user;
+}
+async function login(v@@{?lang.ts:: Record<string, unknown>}, address@@{?lang.ts:: string})@@{?lang.ts:: Promise<Row>} {
+  const recent = (attempts.get(address) ?? []).filter((t) => t > now() - 900);
+  attempts.set(address, recent);
+  if (recent.length >= 10) throw new Problem(429, "Too many attempts. Try again in a few minutes.");
+  const user = (await store.find("users", { email: String(v.email ?? "").trim().toLowerCase() })).items[0];
+  const stored = user ? String(user.password) : "00$00"; // unknown accounts take just as long to answer
+  if (!same(await hashPassword(String(v.password ?? ""), Buffer.from(stored.split("$")[0], "hex")), stored) || !user) {
+    recent.push(now());
+    throw new Problem(401, "Email or password is not correct.");
+  }
+  return user;
+}
+@@end
+@@if data
+
+// ---- records -----------------------------------------------------------------------------------
+@@if !auth
+const now = () => Math.floor(Date.now() / 1000);
+@@end
+function allowed(rule@@{?lang.ts:: string}, user@@{?lang.ts:: Row | null}, record@@{?lang.ts:?: Row})@@{?lang.ts:: boolean} {
+  if (rule === "public" || user?.role === "admin") return true;
+  if (rule === "owner") return !!user && (!record || record.user_id === user.id);
+  return rule === "user" && !!user;
+}
+/** Returns a record the user may read; a child is only as visible as its parent. */
+async function fetchRecord(name@@{?lang.ts:: string}, id@@{?lang.ts:: string}, user@@{?lang.ts:: Row | null})@@{?lang.ts:: Promise<Row>} {
+  const record = (await store.find(name, { id })).items[0], spec = SCHEMA[name];
+  if (!record || !allowed(spec.read, user, record)) throw new Problem(404, "This record does not exist or is private.");
+  if (spec.parent && record.parent_id) await fetchRecord(spec.parent, String(record.parent_id), user);
+  return record;
+}
+/** Keeps known fields only, checks required ones and converts types. */
+function clean(name@@{?lang.ts:: string}, v@@{?lang.ts:: Record<string, unknown>})@@{?lang.ts:: Row} {
+  const out@@{?lang.ts:: Row} = {};
+  for (const [field, type, required] of SCHEMA[name].fields) {
+    const value = v[field], label = field.replaceAll("_", " ");
+    if (type === "bool") { out[field] = [true, 1, "true", "yes", "1"].includes(value@@{?lang.ts: as string}); continue; }
+    if (value === null || value === undefined || String(value).trim() === "") {
+      if (required) throw new Problem(400, `Fill in: ${label}.`);
+      out[field] = type === "number" ? null : "";
+    } else if (type === "number") {
+      out[field] = Number(value);
+      if (!Number.isFinite(out[field])) throw new Problem(400, `This must be a number: ${label}.`);
+    } else {
+      out[field] = String(value).slice(0, type === "long" ? 100_000 : 500);
+      if (type === "email" && !String(value).includes("@")) throw new Problem(400, "Enter a valid email address.");
+    }
+  }
+  return out;
+}
+async function records(method@@{?lang.ts:: string}, name@@{?lang.ts:: string}, id@@{?lang.ts:: string}, query@@{?lang.ts:: URLSearchParams}, v@@{?lang.ts:: Record<string, unknown>}, user@@{?lang.ts:: Row | null})@@{?lang.ts:: Promise<object>} {
+  const spec = Object.hasOwn(SCHEMA, name) ? SCHEMA[name] : null;
+  if (!spec) throw new Problem(404, "Unknown collection.");
+  if (!id && method === "GET") {
+    const where@@{?lang.ts:: Row} = {}, parent = query.get("parent") ?? "";
+    if (!allowed(spec.read, user)) throw new Problem(user ? 403 : 401, "Log in with an account that may see this.");
+    if (spec.read === "owner" && user && user.role !== "admin") where.user_id = user.id;
+    if (parent) {
+      where.parent_id = parent;
+      if (spec.parent) await fetchRecord(spec.parent, parent, user);
+    } else if (spec.parent && SCHEMA[spec.parent].read !== "public" && user?.role !== "admin") throw new Problem(400, "Name the parent record.");
+    const size = Math.min(100, Math.max(1, Number.parseInt(query.get("size") ?? "", 10) || 20)), page = Math.max(1, Number.parseInt(query.get("page") ?? "", 10) || 1);
+    return { ...(await store.find(name, where, query.get("q") ?? "", size, (page - 1) * size)), page, size };
+  }
+  if (!id && method === "POST") {
+    if (!allowed(spec.create, user)) throw new Problem(user ? 403 : 401, "Log in with an account that may add this.");
+    const parent = String(v.parent_id ?? "");
+    if (spec.parent) await fetchRecord(spec.parent, parent, user);
+    const record = { id: randomBytes(12).toString("hex"), parent_id: spec.parent ? parent : "", user_id: user?.id ?? "", author: user?.name ?? "", created_at: now(), ...clean(name, v) };
+    await store.insert(name, record);
+    return record;
+  }
+  const record = await fetchRecord(name, id, user);
+  if (method === "GET") return record;
+@@if auth
+  if (!user || (user.role !== "admin" && !(record.user_id && record.user_id === user.id))) throw new Problem(user ? 403 : 401, "Only the author or an administrator can change this.");
+@@elif !local
+  throw new Problem(403, "Records cannot be changed here: this site has no accounts.");
+@@end
+@@if auth || local
+  if (method === "PUT") {
+    const values = clean(name, { ...record, ...v });
+    await store.update(name, id, values);
+    return { ...record, ...values };
+  }
+  if (method === "DELETE") { await store.delete(name, id); return { ok: true }; }
+  throw new Problem(405, "Method not allowed.");
+@@end
+}
+@@end
+
+// ---- HTTP ------------------------------------------------------------------------------------------
+function send(req@@{?lang.ts:: IncomingMessage}, res@@{?lang.ts:: ServerResponse}, status@@{?lang.ts:: number}, body@@{?lang.ts:: Buffer | string}, type@@{?lang.ts:: string}, extra@@{?lang.ts:: Record<string, string>} = {}) {
+  res.writeHead(status, { ...HEADERS, "Content-Type": type, "Content-Length": Buffer.byteLength(body), ...extra });
+  res.end(req.method === "HEAD" ? undefined : body);
+}
+const json = (req@@{?lang.ts:: IncomingMessage}, res@@{?lang.ts:: ServerResponse}, status@@{?lang.ts:: number}, data@@{?lang.ts:: unknown}, extra@@{?lang.ts:: Record<string, string>} = {}) => send(req, res, status, JSON.stringify(data), "application/json; charset=utf-8", { "Cache-Control": "no-store", ...extra });
+
+async function staticFile(req@@{?lang.ts:: IncomingMessage}, res@@{?lang.ts:: ServerResponse}, path@@{?lang.ts:: string}) {
+  let file = join(PUBLIC, path.endsWith("/") ? path + "index.html" : extname(path) ? path : path + ".html"), status = 200;
+  if (!file.startsWith(PUBLIC + sep) || !(await stat(file).catch(() => null))?.isFile()) { status = 404; file = join(PUBLIC, "404.html"); }
+  send(req, res, status, await readFile(file), TYPES[extname(file).toLowerCase()] ?? "application/octet-stream", { "Cache-Control": "no-cache" });
+}
+
+async function readBody(req@@{?lang.ts:: IncomingMessage})@@{?lang.ts:: Promise<Record<string, unknown>>} {
+  const chunks@@{?lang.ts:: Buffer[]} = [];
+  let size = 0;
+  for await (const c of req) { size += c.length; if (size > 2_000_000) throw new Problem(413, "This is too large."); chunks.push(c); }
+  // Browsers cannot send this type across sites without asking first: it stops CSRF.
+  if (!(req.headers["content-type"] ?? "").startsWith("application/json")) throw new Problem(415, "Send JSON.");
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); } catch { throw new Problem(400, "The JSON is not valid."); }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Problem(400, "Expected a JSON object.");
+  return body;
+}
+
+async function api(req@@{?lang.ts:: IncomingMessage}, res@@{?lang.ts:: ServerResponse}, url@@{?lang.ts:: URL}) {
+  const [, , area@@{?data || tools:, name = ""}@@{?data:, id = ""}] = url.pathname.split("/").map(decodeURIComponent), method = req.method === "HEAD" ? "GET" : req.method ?? "GET";
+@@if auth || data || tools
+  const body = method === "GET" ? {}@@{?lang.ts: as Record<string, unknown>} : await readBody(req);
+@@end
+@@if auth
+  const cookie = /(?:^|;\s*)sid=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+  const user = cookie ? await readToken(cookie) : null, flags = "; Path=/; HttpOnly; SameSite=Lax" + (get("cookie_secure") === "true" ? "; Secure" : "");
+@@elif data
+  const user = null;
+@@end
+  if (area === "health") return json(req, res, 200, { ok: true, name: NAME, version: VERSION });
+@@if auth
+  if (area === "me") return json(req, res, 200, { user: publicUser(user) });
+  if ((area === "signup" || area === "login") && method === "POST") {
+    const u = area === "signup" ? await signup(body) : await login(body, req.socket.remoteAddress ?? "");
+    return json(req, res, 200, { user: publicUser(u) }, { "Set-Cookie": `sid=${makeToken(String(u.id))}; Max-Age=${WEEK}${flags}` });
+  }
+  if (area === "logout" && method === "POST") return json(req, res, 200, { ok: true }, { "Set-Cookie": `sid=; Max-Age=0${flags}` });
+@@end
+@@if data
+  if (area === "c") return json(req, res, method === "POST" ? 201 : 200, await records(method, name, id, url.searchParams, body, user));
+@@end
+@@if tools
+  if (area === "tools" && method === "POST") {
+    try { return json(req, res, 200, { output: await run(name, Object.fromEntries(Object.entries(body).map(([k, v]) => [k, String(v)]))) }); }
+    catch (err) { throw new Problem(400, (err@@{?lang.ts: as Error}).message); }
+  }
+@@end
+  throw new Problem(404, "Not found.");
+}
+
+async function handle(req@@{?lang.ts:: IncomingMessage}, res@@{?lang.ts:: ServerResponse}) {
+  try {
+@@if local
+    // Only this computer may talk to the app, whatever name it was reached by.
+    if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? "")) throw new Problem(403, "This app only answers on this computer.");
+@@end
+    let path;
+    try { path = decodeURIComponent((req.url ?? "/").split("?")[0]); } catch { throw new Problem(400, "Bad address."); }
+    if (path.includes("\0") || path.split(/[\\/]/).includes("..")) throw new Problem(400, "Bad address.");
+    if (path.startsWith("/api/")) await api(req, res, new URL(req.url ?? "/", "http://localhost"));
+    else if (req.method === "GET" || req.method === "HEAD") await staticFile(req, res, path);
+    else throw new Problem(405, "Method not allowed.");
+  } catch (err) {
+    if (err instanceof Problem) return json(req, res, err.status, { error: err.message });
+    console.error(`error: ${req.method} ${req.url}:`, err);
+    if (!res.headersSent) json(req, res, 500, { error: "Something went wrong on the server." });
+  }
+}
+
+export async function main()@@{?lang.ts:: Promise<number>} {
+  const host = get("host", "127.0.0.1"), port = Number(get("port", "@@{port}"));
+  const server = http.createServer((req, res) => {
+    if (get("log") === "true") console.log(req.method, req.url);
+    void handle(req, res);
+  });
+  return new Promise((done) => {
+    server.on("error", (err@@{?lang.ts:: NodeJS.ErrnoException}) => { console.error(`Cannot use port ${port}: ${err.code}. Change it in @@{cfg.file}.`); done(1); });
+    server.listen(port, host, () => {
+      const url = `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`;
+      console.log(`${NAME} is running at ${url}  (stop with Ctrl+C)`);
+@@if local
+      if (get("open_window", "true") === "true") {
+        const [cmd, ...args] = process.platform === "darwin" ? ["open", url] : process.platform === "win32" ? ["cmd", "/c", "start", "", url] : ["xdg-open", url];
+        spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+      }
+@@end
+    });
+  });
+}

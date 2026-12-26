@@ -1,0 +1,92 @@
+// Full-screen terminal interface. Uses only ANSI escape codes and the standard library.
+import { readFileSync } from "node:fs";
+import { NAME, TAGLINE } from "./config.@@{src}";
+import { COMMANDS, run } from "./core.@@{src}";
+@@if lang.ts
+import type { Args } from "./core.ts";
+@@end
+
+const BAR = "\x1b[48;2;@@{brand.primary_rgb}m\x1b[38;2;@@{brand.on_primary_rgb}m", PICK = "\x1b[1;38;2;@@{brand.accent_rgb}m";
+const DIM = "\x1b[2m", BOLD = "\x1b[1m", OFF = "\x1b[0m", MENU = 28;
+const KEYS@@{?lang.ts:: Record<string, string>} = { "\r": "enter", "\n": "enter", "\t": "tab", "\x7f": "back", "\b": "back", "\x03": "quit", "\x04": "quit", "\x1b": "esc", "\x1b[A": "up", "\x1b[B": "down", "\x1bOA": "up", "\x1bOB": "down", "\x1b[5~": "pgup", "\x1b[6~": "pgdn" };
+
+const state = { pick: 0, top: 0, out: []@@{?lang.ts: as string[]}, onOutput: false, prompt: "" };
+const pending@@{?lang.ts:: string[]} = [];
+let wake@@{?lang.ts:: (() => void) | null} = null;
+
+/** Waits for the next key press. Pasted text arrives as single characters. */
+async function readKey()@@{?lang.ts:: Promise<string>} {
+  while (!pending.length) await new Promise@@{?lang.ts:<void>}((r) => { wake = r; });
+  return pending.shift()@@{?lang.ts:!};
+}
+
+function draw() {
+  const cols = process.stdout.columns || 80, rows = process.stdout.rows || 24, body = rows - 3, right = Math.max(10, cols - MENU - 3);
+  const c = COMMANDS[state.pick], first = Math.max(0, state.pick - body + 1);
+  const detail = [BOLD + c.title + OFF, DIM + c.help.slice(0, right) + OFF, "", ...(state.out.length ? state.out.slice(state.top) : ["Press Enter to start."]).map((l) => l.slice(0, right))];
+  const screen = ["\x1b[H" + BAR + ` ${NAME}  ${TAGLINE}`.slice(0, cols).padEnd(cols) + OFF];
+  for (let y = 0; y < body; y++) {
+    const i = first + y, item = COMMANDS[i], left = (item ? `${i === state.pick ? ">" : " "} ${item.title}` : "").slice(0, MENU).padEnd(MENU);
+    screen.push((i === state.pick ? PICK : "") + left + OFF + DIM + " | " + OFF + (detail[y] ?? "") + "\x1b[K");
+  }
+  const keys = state.onOutput ? "Up/Down scroll   Esc back to the menu   q quit" : "Up/Down choose   Enter run   Tab result   q quit";
+  screen.push(DIM + "-".repeat(cols) + OFF, (state.prompt || DIM + keys + OFF) + "\x1b[K");
+  process.stdout.write(screen.join("\r\n"));
+}
+
+async function ask(label@@{?lang.ts:: string}, text@@{?lang.ts:: string})@@{?lang.ts:: Promise<string | null>} {
+  for (;;) {
+    state.prompt = `${PICK}${label}:${OFF} ${text.slice(-Math.max(8, (process.stdout.columns || 80) - label.length - 4))}\x1b[7m \x1b[0m`;
+    draw();
+    const key = await readKey();
+    if (key === "enter") return text;
+    if (key === "esc" || key === "quit") return null;
+    if (key === "back") text = [...text].slice(0, -1).join("");
+    else if ([...key].length === 1) text += key;
+  }
+}
+
+async function start() {
+  const c = COMMANDS[state.pick], args@@{?lang.ts:: Args} = {};
+  for (const p of c.params) {
+    const hint = p.type === "choice" ? ` (${p.choices.join("/")})` : p.type === "yesno" ? " (yes/no)" : p.type === "long" ? " (or @file)" : "";
+    let value = await ask(p.label + hint, p.default);
+    state.prompt = "";
+    if (value === null) return;
+    if (p.type === "long" && value.startsWith("@")) {
+      try { value = readFileSync(value.slice(1), "utf8"); } catch { state.out = [`Cannot read ${value.slice(1)}`]; return; }
+    } else if (p.type === "long") value = value.replaceAll("\\n", "\n");
+    args[p.name] = value;
+  }
+  state.prompt = "Working...";
+  draw();
+  try { state.out = (await run(c.id, args)).replaceAll("\t", "    ").split(/\r?\n/); } catch (err) { state.out = ["Error: " + (err@@{?lang.ts: as Error}).message]; }
+  Object.assign(state, { prompt: "", top: 0, onOutput: true });
+}
+
+export async function main()@@{?lang.ts:: Promise<number>} {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) { console.error("This program needs an interactive terminal."); return 1; }
+  process.stdin.setRawMode(true).setEncoding("utf8").on("data", (data) => {
+    const s = String(data);
+    if (KEYS[s]) pending.push(KEYS[s]); else if (!s.startsWith("\x1b")) for (const ch of s) pending.push(KEYS[ch] ?? ch);
+    wake?.();
+  });
+  process.stdout.on("resize", draw).write("\x1b[?1049h\x1b[?25l\x1b[2J");
+  try {
+    for (;;) {
+      draw();
+      const key = await readKey(), page = (process.stdout.rows || 24) - 6;
+      if (key === "quit" || key === "q") break;
+      if (key === "esc") state.onOutput = false;
+      else if (key === "tab") state.onOutput = !state.onOutput && state.out.length > 0;
+      else if (key === "enter") { await start(); continue; }
+      const step = { up: -1, k: -1, down: 1, j: 1, pgup: -page, pgdn: page }[key] ?? 0;
+      if (state.onOutput) state.top = Math.max(0, Math.min(state.top + step, state.out.length - page));
+      else if (step) Object.assign(state, { pick: Math.max(0, Math.min(state.pick + step, COMMANDS.length - 1)), out: [], top: 0 });
+    }
+  } finally {
+    process.stdout.write("\x1b[?25h\x1b[?1049l");
+    process.stdin.setRawMode(false).pause();
+  }
+  return 0;
+}

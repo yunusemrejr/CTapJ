@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-labelledby="wf-title">
+  <title id="wf-title">CTapJ Eight Non-Linear Steps Workflow</title>
+  <defs>
+    <linearGradient id="wf-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1518"/>
+      <stop offset="100%" stop-color="#112126"/>
+    </linearGradient>
+    <linearGradient id="wf-track" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#56C2CC"/>
+      <stop offset="50%" stop-color="#FFC42E"/>
+      <stop offset="100%" stop-color="#4CC38A"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: 'Fira Sans', 'Segoe UI', system-ui, sans-serif; }
+      @keyframes flowDash {
+        from { stroke-dashoffset: 48; }
+        to { stroke-dashoffset: 0; }
+      }
+      @keyframes packetMove {
+        0% { transform: translateX(0px); opacity: 0; }
+        6% { opacity: 1; }
+        94% { opacity: 1; }
+        100% { transform: translateX(1040px); opacity: 0; }
+      }
+      .wf-dash { stroke-dasharray: 8 8; animation: flowDash 1.6s linear infinite; }
+      .wf-packet { animation: packetMove 5.5s linear infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .wf-dash, .wf-packet { animation: none !important; }
+      }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="218" rx="16" fill="url(#wf-bg)" stroke="#24383E" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="34" class="sans" font-size="16" font-weight="800" fill="#E6EFF0">8 Non-Linear Steps</text>
+  <text x="194" y="34" class="sans" font-size="13.5" fill="#7C959B">— jump to any step at any time (Ctrl+1 … Ctrl+8); live preview updates instantly</text>
+
+  <!-- Animated signal track -->
+  <line x1="78" y1="74" x2="1122" y2="74" stroke="#24383E" stroke-width="3" stroke-linecap="round"/>
+  <line class="wf-dash" x1="78" y1="74" x2="1122" y2="74" stroke="url(#wf-track)" stroke-width="3" stroke-linecap="round"/>
+  <circle class="wf-packet" cx="78" cy="74" r="6" fill="#FFC42E"/>
+
+  <!-- 8 step cards: x = 22 + i*146, width = 134 -->
+  <!-- Step 1 -->
+  <g transform="translate(22, 54)">
+    <circle cx="67" cy="20" r="14" fill="#16383D" stroke="#56C2CC" stroke-width="2"/>
+    <text x="67" y="25" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#56C2CC">1</text>
+    <rect x="0" y="44" width="134" height="102" rx="10" fill="#122024" stroke="#24383E"/>
+    <text x="67" y="70" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#E6EFF0">Start</text>
+    <text x="67" y="92" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">18 real examples</text>
+    <text x="67" y="109" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">or start blank</text>
+    <text x="67" y="132" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#56C2CC">Ctrl+1</text>
+  </g>
+
+  <!-- Step 2 -->
+  <g transform="translate(168, 54)">
+    <circle cx="67" cy="20" r="14" fill="#16383D" stroke="#7FC8F8" stroke-width="2"/>
+    <text x="67" y="25" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#7FC8F8">2</text>
+    <rect x="0" y="44" width="134" height="102" rx="10" fill="#122024" stroke="#24383E"/>
+    <text x="67" y="70" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#E6EFF0">Stack</text>
+    <text x="67" y="92" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">9 langs · 6 DBs</text>
+    <text x="67" y="109" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">5 cfg · 6 targets</text>
+    <text x="67" y="132" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#7FC8F8">Ctrl+2</text>
+  </g>
+
+  <!-- Step 3 -->
+  <g transform="translate(314, 54)">
+    <circle cx="67" cy="20" r="14" fill="#122B22" stroke="#4CC38A" stroke-width="2"/>
+    <text x="67" y="25" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#4CC38A">3</text>
+    <rect x="0" y="44" width="134" height="102" rx="10" fill="#122024" stroke="#24383E"/>
+    <text x="67" y="70" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#E6EFF0">Abilities</text>
+    <text x="67" y="92" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">28 built-in tools</text>
+    <text x="67" y="109" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">12 site modules</text>
+    <text x="67" y="132" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#4CC38A">Ctrl+3</text>
+  </g>
+
+  <!-- Step 4 -->
+  <g transform="translate(460, 54)">
+    <circle cx="67" cy="20" r="14" fill="#2A2210" stroke="#F0A840" stroke-width="2"/>
+    <text x="67" y="25" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#F0A840">4</text>
+    <rect x="0" y="44" width="134" height="102" rx="10" fill="#122024" stroke="#24383E"/>
+    <text x="67" y="70" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#E6EFF0">Brand</text>
+    <text x="67" y="92" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">Logo, 18 palettes</text>
+    <text x="67" y="109" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">contrast &amp; fonts</text>
+    <text x="67" y="132" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#F0A840">Ctrl+4</text>
+  </g>
+
+  <!-- Step 5 -->
+  <g transform="translate(606, 54)">
+    <circle cx="67" cy="20" r="14" fill="#2B1B19" stroke="#F2755F" stroke-width="2"/>
+    <text x="67" y="25" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#F2755F">5</text>
+    <rect x="0" y="44" width="134" height="102" rx="10" fill="#122024" stroke="#24383E"/>
+    <text x="67" y="70" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#E6EFF0">Details</text>
+    <text x="67" y="92" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">Docker, CI, port</text>
+    <text x="67" y="109" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">5 open licenses</text>
+    <text x="67" y="132" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#F2755F">Ctrl+5</text>
+  </g>
+
+  <!-- Step 6 -->
+  <g transform="translate(752, 54)">
+    <circle cx="67" cy="20" r="14" fill="#16383D" stroke="#6ED6C6" stroke-width="2"/>
+    <text x="67" y="25" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#6ED6C6">6</text>
+    <rect x="0" y="44" width="134" height="102" rx="10" fill="#122024" stroke="#24383E"/>
+    <text x="67" y="70" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#E6EFF0">Design</text>
+    <text x="67" y="92" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">Drag, snap, zoom</text>
+    <text x="67" y="109" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">inline WYSIWYG</text>
+    <text x="67" y="132" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#6ED6C6">Ctrl+6</text>
+  </g>
+
+  <!-- Step 7 -->
+  <g transform="translate(898, 54)">
+    <circle cx="67" cy="20" r="14" fill="#192836" stroke="#7FC8F8" stroke-width="2"/>
+    <text x="67" y="25" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#7FC8F8">7</text>
+    <rect x="0" y="44" width="134" height="102" rx="10" fill="#122024" stroke="#24383E"/>
+    <text x="67" y="70" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#E6EFF0">Code</text>
+    <text x="67" y="92" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">Syntax, quick-fix</text>
+    <text x="67" y="109" text-anchor="middle" class="sans" font-size="11.5" fill="#A3B8BC">compiler check</text>
+    <text x="67" y="132" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#7FC8F8">Ctrl+7</text>
+  </g>
+
+  <!-- Step 8 -->
+  <g transform="translate(1044, 54)">
+    <circle cx="67" cy="20" r="14" fill="#FFC42E" stroke="#FFD567" stroke-width="2"/>
+    <text x="67" y="25" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#1C1600">8</text>
+    <rect x="0" y="44" width="134" height="102" rx="10" fill="#1D2618" stroke="#FFC42E" stroke-opacity="0.7"/>
+    <text x="67" y="70" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#FFC42E">Ship</text>
+    <text x="67" y="92" text-anchor="middle" class="sans" font-size="11.5" fill="#E6EFF0">One runnable ZIP</text>
+    <text x="67" y="109" text-anchor="middle" class="sans" font-size="11.5" fill="#A5D88A">+ .ctapj project</text>
+    <text x="67" y="132" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#FFC42E">Ctrl+E</text>
+  </g>
+</svg>

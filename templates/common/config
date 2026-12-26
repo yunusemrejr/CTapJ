@@ -1,0 +1,54 @@
+@@if cfg.json
+{
+@@if web
+  "host": "127.0.0.1",
+  "port": "@@{port}",
+@@if local
+  "open_window": "true",
+@@else
+  "cookie_secure": "false",
+@@end
+@@if db.server
+  "db_host": "@@{db.host|json}",
+  "db_port": "@@{db.port}",
+  "db_name": "@@{db.database|json}",
+  "db_user": "@@{db.user|json}",
+@@if db.odbc
+  "db_driver": "@@{?db.postgres:PostgreSQL Unicode}@@{?db.my:MariaDB Unicode}@@{?db.mssql:ODBC Driver 18 for SQL Server}",
+@@end
+@@end
+  "log": "false"
+@@else
+  "color": "auto"
+@@end
+}
+@@else
+@@if cfg.ini || cfg.toml
+[app]
+@@end
+# Every value can also come from the environment: port -> APP_PORT
+@@if web
+host@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"127.0.0.1"
+port@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"@@{port}"
+@@if local
+open_window@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"true"
+@@else
+# Turn this on when the site is served over https
+cookie_secure@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"false"
+@@end
+@@if db.server
+# Keep the password out of this file: set APP_DB_PASSWORD instead
+db_host@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"@@{db.host|json}"
+db_port@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"@@{db.port}"
+db_name@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"@@{db.database|json}"
+db_user@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"@@{db.user|json}"
+@@if db.odbc
+db_driver@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"@@{?db.postgres:PostgreSQL Unicode}@@{?db.my:MariaDB Unicode}@@{?db.mssql:ODBC Driver 18 for SQL Server}"
+@@end
+@@end
+log@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"false"
+@@else
+# auto or off
+color@@{?cfg.yaml:: }@@{?!cfg.yaml: = }"auto"
+@@end
+@@end

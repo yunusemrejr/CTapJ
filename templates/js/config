@@ -1,0 +1,28 @@
+// Settings from @@{cfg.file}, overridable with environment variables (port -> APP_PORT).
+// The reader understands flat JSON, YAML, TOML, INI and .env files, so the format can
+// change without new packages.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+export const NAME = "@@{app.name|json}";
+export const TAGLINE = "@@{app.tagline|json}";
+export const VERSION = "@@{app.version|json}";
+export const AUTHOR = "@@{app.author|json}";
+
+export const ROOT = join(import.meta.dirname, "..");
+export const DATA = process.env.APP_DATA_DIR || join(ROOT, "data");
+
+export function parse(text@@{?lang.ts:: string})@@{?lang.ts:: Record<string, string>} {
+  const values@@{?lang.ts:: Record<string, string>} = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim().replace(/,$/, "");
+    const m = /^["']?([\w.-]+)["']?\s*[:=]\s*(.*)$/.exec(line);
+    if (m && !line.startsWith("//")) values[m[1].toLowerCase()] = m[2].replace(/^(["'])(.*)\1$/, "$2");
+  }
+  return values;
+}
+
+const file = join(ROOT, "@@{cfg.file}");
+const values = existsSync(file) ? parse(readFileSync(file, "utf8")) : {};
+
+export const get = (key@@{?lang.ts:: string}, fallback = "")@@{?lang.ts:: string} => process.env["APP_" + key.toUpperCase()] ?? values[key] ?? fallback;
