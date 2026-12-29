@@ -106,7 +106,7 @@ On Windows, run `run.bat`. The start script explains what is missing if a langua
 | `Ctrl+E` | generate |
 | `Ctrl+Z`, `Ctrl+Shift+Z` | undo and redo |
 
-CTapJ remembers your session on its own and restores it the next time. A saved `.ctapj` file holds everything, including pictures and edited code, and can be shared.
+CTapJ remembers your session on its own, including the file it belongs to, and restores it the next time. Opening a project, picking an example or starting empty is a step you can undo: `Ctrl+Z` brings the previous project back with its pictures and edited code. A saved `.ctapj` file holds everything, including pictures and edited code, and can be shared.
 
 ## Publishing a generated website
 

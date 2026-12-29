@@ -28,7 +28,7 @@ Dependencies point downwards only. `model`, `gen` and `tmpl` know nothing about 
 
 **One plain struct is the whole project.** `Project` in `model.h` has no pointers into the interface and no callbacks. The screens change its fields directly, the preview draws it, the generator reads it.
 
-**Undo is a list of snapshots.** After input, `history_tick()` serialises the project to JSON (a few kilobytes) and compares a hash. If it differs, it is a new undo step. No screen has to know that undo exists. Pictures and code edits stay outside the snapshots; the code editor has its own log.
+**Undo is a list of snapshots.** After input, `history_tick()` serialises the project to JSON (a few kilobytes) and compares a hash. If it differs, it is a new undo step. No screen has to know that undo exists. Pictures and code edits stay outside the snapshots; the code editor has its own log. When another project takes over the window, `app_take()` parks them next to the undo step, together with the file name, and `app_undo()` swaps them back. Code that changes them calls `app_changed()`.
 
 **Immediate-mode interface.** There is no widget tree. Each frame calls `ui_button()`, `ui_text()` and so on in drawing order, and each call draws itself and returns what happened. State that must survive a frame (focus, animation, caret) is kept in `ui.c`, addressed by hashed ids.
 

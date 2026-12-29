@@ -17,8 +17,27 @@ static const StepInfo STEPS[STEP_COUNT] = {
  * A project is a few kilobytes, so keeping complete snapshots is simpler and safer than
  * recording every kind of change. Pictures and code edits are not part of a snapshot. */
 static void snapshot(Buf *b) { b->n = 0; project_write(&A.p, b, false); }
+static void swap_parked(Parked *k) {
+    Parked now = {.assets = A.p.assets, .nassets = A.p.nassets, .over = A.p.over, .nover = A.p.nover};
+    STR_SET(now.path, A.path);
+    A.p.assets = k->assets; A.p.nassets = k->nassets; A.p.over = k->over; A.p.nover = k->nover; STR_SET(A.path, k->path);
+    *k = now;
+}
+static void history_free(int i) {
+    free(A.hist[i].s);
+    Parked *k = A.hist[i].other;
+    if (k) { Project q = {.assets = k->assets, .nassets = k->nassets, .over = k->over, .nover = k->nover}; project_free(&q); free(k); }
+    A.hist[i].s = NULL; A.hist[i].other = NULL;
+}
+static void history_push(const Buf *b, Parked *other) {
+    while (A.nhist > A.hist_at + 1) history_free(--A.nhist);
+    if (A.nhist == COUNT(A.hist)) { history_free(0); memmove(A.hist, A.hist + 1, sizeof A.hist - sizeof A.hist[0]); A.nhist--; }
+    A.hist_at = A.nhist++;
+    A.hist[A.hist_at].s = xstrndup(b->p, b->n); A.hist[A.hist_at].n = b->n; A.hist[A.hist_at].other = other;
+    A.hist_hash = hash_bytes(b->p, b->n, 1);
+}
 void history_reset(void) {
-    for (int i = 0; i < A.nhist; i++) free(A.hist[i].s);
+    for (int i = 0; i < A.nhist; i++) history_free(i);
     Buf b = {0};
     snapshot(&b);
     A.hist[0].s = xstrndup(b.p, b.n); A.hist[0].n = b.n;
@@ -33,16 +52,35 @@ static void history_tick(bool typing) {
     snapshot(&b);
     u32 h = hash_bytes(b.p, b.n, 1);
     if (h == A.hist_hash) return;
-    A.hist_hash = h; A.dirty = true; A.autosave_at = now_seconds() + 2;
+    app_changed();
     bool merge = typing && A.hist_at > 0 && A.hist_at == A.nhist - 1 && now_seconds() - A.hist_time < 1.2;
     A.hist_time = now_seconds();
-    if (!merge) {
-        while (A.nhist > A.hist_at + 1) free(A.hist[--A.nhist].s);
-        if (A.nhist == COUNT(A.hist)) { free(A.hist[0].s); memmove(A.hist, A.hist + 1, sizeof A.hist - sizeof A.hist[0]); A.nhist--; }
-        A.nhist++;
-    } else free(A.hist[A.nhist - 1].s);
-    A.hist_at = A.nhist - 1;
+    if (!merge) { history_push(&b, NULL); return; }
+    A.hist_hash = h;
+    free(A.hist[A.hist_at].s);
     A.hist[A.hist_at].s = xstrndup(b.p, b.n); A.hist[A.hist_at].n = b.n;
+}
+void app_changed(void) { A.dirty = true; A.autosave_at = now_seconds() + 2; }
+/* The files, the code editor and the last ZIP belong to the project that was shown before. */
+static void other_project(void) {
+    A.files_key = 0; A.over_rev++; A.shipped[0] = 0; A.picture_for = 0;
+    editor_free(&A.ed); preview_init(&A.view, true); preview_init(&A.mini, false);
+}
+void app_take(Project *q, const char *path) {
+    Parked *k = xcalloc(1, sizeof *k);
+    Buf b = {0};
+    snapshot(&b);
+    if (A.nhist && hash_bytes(b.p, b.n, 1) != A.hist_hash) history_push(&b, NULL);      /* the very last change counts too */
+    swap_parked(k);
+    project_free(&A.p);
+    A.p = *q;
+    STR_SET(A.path, path);
+    snapshot(&b);
+    history_push(&b, k);
+    A.hist_time = 0;                                                      /* typing from now on is a step of its own */
+    buf_free(&b);
+    app_changed(); A.dirty = !*path;
+    other_project();
 }
 void app_undo(bool redo) {
     if (A.step == STEP_CODE) { editor_undo(&A.ed, redo); return; }      /* the open file has its own history */
@@ -50,7 +88,9 @@ void app_undo(bool redo) {
     if (to < 0 || to >= A.nhist) { ui_toast(0, redo ? "Nothing to redo" : "Nothing to undo"); return; }
     const char *err = NULL;
     if (!project_read(&A.p, A.hist[to].s, A.hist[to].n, &err)) { ui_toast(2, "%s", err); return; }
-    A.hist_at = to; A.dirty = true; A.autosave_at = now_seconds() + 2;
+    Parked *other = A.hist[redo ? to : A.hist_at].other;                 /* this step leads into another project */
+    if (other) { swap_parked(other); other_project(); }
+    A.hist_at = to; app_changed();
     Buf b = {0}; snapshot(&b); A.hist_hash = hash_bytes(b.p, b.n, 1); buf_free(&b);
     A.view.edit.field = FD_NONE; ui.focus = 0;
 }
@@ -64,14 +104,38 @@ static void settings_load(void) {
     buf_free(&b);
     theme_set(dark);
 }
+/* The session is a normal project file that also knows which file it belongs to. */
+static void session_save(void) {
+    Buf b = {0};
+    project_write(&A.p, &b, true);
+    while (b.n && b.p[b.n - 1] != '}') b.n--;
+    b.n--;
+    buf_puts(&b, ",\n\"file\":"); json_quote(&b, A.path, strlen(A.path)); buf_printf(&b, ",\"changed\":%s}\n", A.dirty ? "true" : "false");
+    file_write(autosave_path(), b.p, b.n);
+    buf_free(&b);
+}
+static bool session_load(void) {
+    Buf b = {0}; JMem *m = NULL; JError e; const char *err;
+    bool ok = file_read(autosave_path(), &b) && project_read(&A.p, b.p, b.n, &err);
+    if (ok) {
+        const JNode *j = json_parse(b.p, b.n, &m, &e);
+        const char *file = json_str(j, "file", "");
+        if (file_exists(file)) { STR_SET(A.path, file); A.dirty = json_num(j, "changed", 1) != 0; }
+        json_free(m);
+    }
+    buf_free(&b);
+    return ok;
+}
 static void title(void) { plat_title(tf("%s%s - CTapJ", A.dirty && A.path[0] ? "* " : "", A.p.name)); }
 static void open_project(const char *path) {
     const char *err = NULL;
-    if (!project_load(&A.p, path, &err)) { ui_toast(2, "%s", err ? err : "The project could not be opened"); return; }
-    STR_SET(A.path, path); A.dirty = false; A.files_key = 0; A.over_rev++; A.shipped[0] = 0;
-    editor_free(&A.ed); preview_init(&A.view, true); preview_init(&A.mini, false);
-    history_reset(); app_go(STEP_DESIGN);
-    ui_toast(1, "Opened %s", path_base(path));
+    Project q = {0};
+    if (!project_load(&q, path, &err)) { ui_toast(2, "%s", err ? err : "The project could not be opened"); return; }
+    bool first = !A.nhist, unsaved = !first && (A.dirty || !A.path[0]);
+    app_take(&q, path);
+    if (first) history_reset();
+    app_go(STEP_DESIGN);
+    ui_toast(1, unsaved ? "Opened %s. Ctrl+Z brings the previous project back." : "Opened %s", path_base(path));
 }
 static void save_project(const char *path) {
     if (!project_save(&A.p, path)) { ui_toast(2, "Could not write to %s. Choose another folder.", path); return; }
@@ -107,7 +171,7 @@ void app_picture(const char *file) {
     if (!name) { ui_toast(2, "%s", err ? err : "This picture could not be read"); return; }
     Block *b = A.picture_for ? block_find(&A.p, A.picture_for) : NULL;
     if (b && (b->type == B_IMAGE || b->type == B_HERO)) STR_SET(b->items, name); else STR_SET(A.p.logo, name);
-    A.picture_for = 0; A.over_rev++;
+    A.picture_for = 0; A.over_rev++; app_changed();
     ui_toast(1, b ? "Picture placed" : "Logo updated");
 }
 void dialog_result(DialogKind kind, const char *path) {
@@ -120,18 +184,17 @@ void app_init(const char *open_path) {
     settings_load();
     preview_init(&A.view, true); preview_init(&A.mini, false);
     project_example(&A.p, 0);
-    const char *err;
     if (open_path) { open_project(open_path); if (!A.path[0]) history_reset(); }
     else {
-        if (file_exists(autosave_path()) && project_load(&A.p, autosave_path(), &err)) ui_toast(0, "Your last session is back");
+        if (file_exists(autosave_path()) && session_load()) ui_toast(0, "Your last session is back");
         history_reset();
     }
 }
 void app_shutdown(void) {
-    project_save(&A.p, autosave_path());
+    session_save();
     settings_save();
     editor_free(&A.ed); gen_free(&A.files); project_free(&A.p);
-    for (int i = 0; i < A.nhist; i++) free(A.hist[i].s);
+    for (int i = 0; i < A.nhist; i++) history_free(i);
 }
 void app_go(int step) {
     if (step == A.step) return;
@@ -245,5 +308,5 @@ void app_frame(void) {
 
     if (input || ui.active) history_tick(typing);
     if (input) title();
-    if (A.autosave_at > 0) { if (ui.time >= A.autosave_at) { project_save(&A.p, autosave_path()); A.autosave_at = 0; } else ui_wake_in(A.autosave_at - ui.time + .01); }
+    if (A.autosave_at > 0) { if (ui.time >= A.autosave_at) { session_save(); A.autosave_at = 0; } else ui_wake_in(A.autosave_at - ui.time + .01); }
 }

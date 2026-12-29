@@ -11,7 +11,7 @@
 typedef struct { char name[256]; bool dir; long long size; } Entry;
 static struct {
     DialogKind kind; char title[64], dir[1024], name[256], exts[64], filter[64];
-    Entry *e; int n, cap, sel; Scroll sc; bool fresh; Image preview; char preview_of[1300];
+    Entry *e; int n, cap, sel; Scroll sc; bool fresh; u32 sure; Image preview; char preview_of[1300];
 } D;
 
 bool dialog_active(void) { return D.kind != DLG_NONE; }
@@ -47,7 +47,7 @@ void dialog_open(DialogKind kind, const char *title, const char *name, const cha
     static int group;
     if (D.dir[0]) STR_SET(last[group], D.dir);
     group = kind == DLG_LOGO || kind == DLG_PICTURE;
-    D.kind = kind; D.fresh = true;
+    D.kind = kind; D.fresh = true; D.sure = 0;
     STR_SET(D.title, title); STR_SET(D.name, name); STR_SET(D.exts, exts);
     const char *first = tf("%s/%s", home_dir(), group ? "Pictures" : kind == DLG_SHIP ? "Downloads" : "Documents");
     enter(last[group][0] && dir_exists(last[group]) ? last[group] : dir_exists(first) ? first : home_dir());
@@ -170,6 +170,12 @@ void dialog_frame(void) {
     ui_layer_end();
     if (!go || !D.kind) return;
     if (!saving()) { const char *p = tf("%s/%s", D.dir, D.e[D.sel].name); if (dir_sel) enter(p); else finish(p); return; }
-    const char *ext = tf(".%.*s", (int)strcspn(D.exts, " "), D.exts);
-    finish(tf("%s/%s%s", D.dir, D.name, str_ends(D.name, ext) ? "" : ext));
+    const char *ext = tf(".%.*s", (int)strcspn(D.exts, " "), D.exts), *path = tf("%s/%s%s", D.dir, D.name, str_ends(D.name, ext) ? "" : ext);
+    u32 h = hash_str(path, 1);
+    if (file_exists(path) && h != D.sure && !str_eq(path, D.kind == DLG_SHIP ? A.shipped : A.path)) {      /* one more press for a file that is not ours */
+        D.sure = h;
+        ui_toast(2, "%s exists already. Press again to replace it.", path_base(path));
+        return;
+    }
+    finish(path);
 }

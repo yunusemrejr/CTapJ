@@ -94,7 +94,9 @@ void step_code(Rect r) {
         const GenFile *f = &A.files.f[gen_find(&A.files, A.ed.path)];
         if (!f->edited && (A.ed.t.n != f->data.n || (f->data.n && memcmp(A.ed.t.p, f->data.p, f->data.n) != 0))) { open_file(f->path); A.ed.wants_focus = false; }
     }
+    int before = A.p.nover;
     tree(cut_left(&r, r.w < 760 ? 190 : 250));
+    if (A.p.nover != before) app_changed();                         /* a new file */
     int at = gen_find(&A.files, A.ed.path);
     bool edited = at >= 0 && A.files.f[at].edited;
 
@@ -105,12 +107,12 @@ void step_code(Rect r) {
     if (ui_icon_btn(cut_right(&bar, 32), IC_MORE, "More", false)) ui_menu_open(mid, more, 2);
     int m = ui_menu_result(mid);
     if (m == 0) { plat_clip_set(A.ed.t.p, A.ed.t.n); ui_toast(1, "Copied"); }
-    if (m == 1 && at >= 0) { char gone[256]; STR_SET(gone, A.ed.path); override_set(&A.p, gone, "", 0, true); A.over_rev++; A.dirty = true; A.autosave_at = ui.time + 2; A.ed.path[0] = 0; app_files(); ui_toast(1, "%s will not be part of the app", gone); return; }
+    if (m == 1 && at >= 0) { char gone[256]; STR_SET(gone, A.ed.path); override_set(&A.p, gone, "", 0, true); A.over_rev++; app_changed(); A.ed.path[0] = 0; app_files(); ui_toast(1, "%s will not be part of the app", gone); return; }
     int removed = 0; for (int i = 0; i < A.p.nover; i++) removed += A.p.over[i].removed;
-    if (removed && ui_button(cut_right(&bar, 150), tf("Restore %d file%s", removed, removed == 1 ? "" : "s"), IC_REFRESH, BTN_GHOST, true)) { for (int i = A.p.nover; i-- > 0;) if (A.p.over[i].removed) override_clear(&A.p, A.p.over[i].path); A.over_rev++; }
+    if (removed && ui_button(cut_right(&bar, 150), tf("Restore %d file%s", removed, removed == 1 ? "" : "s"), IC_REFRESH, BTN_GHOST, true)) { for (int i = A.p.nover; i-- > 0;) if (A.p.over[i].removed) override_clear(&A.p, A.p.over[i].path); A.over_rev++; app_changed(); }
     if (edited && ui_button(cut_right(&bar, 190), "Back to generated", IC_UNDO, BTN_GHOST, true)) {
         char keep[256]; STR_SET(keep, A.ed.path);
-        override_clear(&A.p, keep); A.over_rev++; A.dirty = true; app_files();
+        override_clear(&A.p, keep); A.over_rev++; app_changed(); app_files();
         if (gen_find(&A.files, keep) >= 0) { open_file(keep); ui_toast(1, "Your changes to %s were removed", path_base(keep)); } else A.ed.path[0] = 0;
         return;
     }
@@ -127,7 +129,7 @@ void step_code(Rect r) {
     A.ed.blocked = dialog_active();
     if (editor_draw(&A.ed, r, ui_id("editor"))) {
         override_set(&A.p, A.ed.path, A.ed.t.p, A.ed.t.n, false);
-        A.dirty = true; A.autosave_at = ui.time + 2;
+        app_changed();
         if (at >= 0) {                                              /* patch the file list, so typing never triggers a full build */
             GenFile *f = &A.files.f[at];
             f->data.n = 0; buf_add(&f->data, A.ed.t.p, A.ed.t.n); f->edited = true;
