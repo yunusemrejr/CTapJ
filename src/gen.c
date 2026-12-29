@@ -76,6 +76,18 @@ static const char *go_name(const char *id) {
     for (int i = 0; i < COUNT(fix); i++) { char *q = strstr(s, fix[i][0]); if (q) memcpy(q, fix[i][1], strlen(fix[i][1])); }
     return s;
 }
+/* A value called "help" is renamed by add_params(), so {help} in the output text has to follow. */
+static const char *output_text(const Block *b) {
+    LineIter it = {b->items};
+    bool help = false;
+    for (const char *l; (l = next_line(&it));) help |= *part(l, 0) && str_eq(to_snake(part(l, 0)), "help");
+    if (!help) return b->link;
+    Buf o = {0};
+    for (const char *s = b->link; *s;) if (str_starts(s, "{help}")) { buf_puts(&o, "{help_2}"); s += 6; } else buf_putc(&o, *s++);
+    const char *r = tf("%s", o.p ? o.p : "");
+    buf_free(&o);
+    return r;
+}
 /* One callable function of the generated core module. */
 typedef struct { Val *list; bool seen[MAX_ABIL]; Names ids, names; } Cmds;
 static void add_cmd(Cmds *cs, const Block *b, const char *ability) {
@@ -93,7 +105,7 @@ static void add_cmd(Cmds *cs, const Block *b, const char *ability) {
         Val *c = val_item(cs->list);
         const char *nm = b->name[0] ? b->name : b->title, *id = name_once(&cs->ids, tf("custom_%s", to_snake(nm)), "_", true);
         val_set(c, "id", id); val_set(c, "name", name_once(&cs->names, to_slug(nm), "-", false)); val_set(c, "title", b->title); val_set(c, "help", b->text);
-        val_set(c, "go_fn", to_camel(id)); val_set(c, "custom", "1"); val_set(c, "template", b->link); val_set(c, "group", "Custom"); val_set(c, "local", "");
+        val_set(c, "go_fn", to_camel(id)); val_set(c, "custom", "1"); val_set(c, "template", output_text(b)); val_set(c, "group", "Custom"); val_set(c, "local", "");
         add_params(c, b->items);
     }
 }

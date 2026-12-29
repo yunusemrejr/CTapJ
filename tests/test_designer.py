@@ -71,6 +71,22 @@ static void pages(void) {
     CHECK(broken_links(&p, &n) && n == 1);
     project_free(&p);
 }
+static void edited_pages(void) {
+    Project p = {0};
+    project_init(&p);
+    int g = page_add(&p, "New page", -1);
+    override_set(&p, "public/new-page.html", "mine", 4, false);
+    STR_SET(p.pages[g].title, "Team"); page_readdress(&p, g);
+    CHECK(override_find(&p, "public/team.html") && !override_find(&p, "public/new-page.html"));      /* the edited file follows */
+    override_set(&p, "public/prices.html", "own", 3, false);
+    STR_SET(p.pages[g].title, "Prices"); page_readdress(&p, g);
+    CHECK(str_eq(p.pages[g].slug, "prices-2") && str_eq(override_find(&p, "public/prices.html")->text, "own"));      /* and never replaces another one */
+    STR_SET(p.pages[g].title, "Login"); page_readdress(&p, g);
+    CHECK(str_eq(p.pages[g].slug, "login-2"));                    /* no form on it, so /login stays free */
+    feature_set(&p, FEAT_AUTH, true);
+    CHECK(page_of(&p, "login") > 0 && p.pages[page_of(&p, "login")].feature == FEAT_AUTH && page_of(&p, "signup") > 0);
+    project_free(&p);
+}
 static void commands(void) {
     Project p = {0};
     project_init(&p); project_set_kind(&p, KIND_CLI);
@@ -95,6 +111,13 @@ static void pictures(const char *dir) {
     STR_SET(a, asset_add(&p, one, &err)); STR_SET(b, asset_add(&p, two, &err));
     CHECK(str_eq(a, "photo-1.png") && str_eq(b, "photo-1-2.png") && p.nassets == 2);        /* same name, other picture: both stay */
     CHECK(str_eq(asset_add(&p, one, &err), a) && p.nassets == 2);                           /* the same picture again */
+    for (int i = 0; i < 3; i++) {                                                           /* drawings in very small and very large units */
+        const char *u = (const char *[]){"0.001", "1", "100000000"}[i], *svg = tf("<svg viewBox=\"0 0 %s %s\"><rect width=\"%s\" height=\"%s\"/></svg>", u, u, u, u);
+        Image im; int seen = 0;
+        CHECK(image_decode((const u8 *)svg, strlen(svg), &im, &err));
+        for (int k = 0; k < im.w * im.h; k++) seen += im.px[k] >> 24 == 255;
+        CHECK(im.w == 512 && seen > 500 * 500); image_free(&im);
+    }
     STR_SET(p.logo, b);
     const char *file = tf("%s/p.ctapj", dir);
     CHECK(project_save(&p, file) && project_load(&p, file, &err));
@@ -105,7 +128,7 @@ int main(int argc, char **argv) {
     (void)argc;
     if (!assets_init()) return 2;
     ui_load_fonts(); fonts_scan();
-    pages(); commands(); pictures(argv[1]);
+    pages(); edited_pages(); commands(); pictures(argv[1]);
     if (bad) printf("designer: %d failed\n", bad); else puts("designer: ok");
     return bad != 0;
 }

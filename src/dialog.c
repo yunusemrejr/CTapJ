@@ -131,6 +131,7 @@ void dialog_frame(void) {
     Rect view = rect_inset(in, 5, 5), ct = ui_scroll_begin(view, 5001, &D.sc);
     float y = ct.y; int shown = 0;
     bool keys = ui.focus == 0 || ui.focus == fid;
+    bool picked = false;
     int move = keys && ui_key(K_DOWN, 0) ? 1 : keys && ui_key(K_UP, 0) ? -1 : 0, prev = -1, first = -1; bool take = false;
     for (int i = 0; i < D.n; i++) {
         Entry *e = &D.e[i];
@@ -149,7 +150,7 @@ void dialog_frame(void) {
         draw_label(c, F_UI, 14, rect(r.x + 36, r.y, r.w - 120, r.h), e->name, 0, T.text);
         if (!e->dir) draw_label(c, F_UI, 13, rect(r.x + r.w - 90, r.y, 80, r.h), human_size(e->size), 2, T.faint);
         if (h.pressed) { D.sel = i; ui.focus = 0; if (saving() && !e->dir) STR_SET(D.name, e->name); }
-        if (h.dbl) { if (e->dir) { enter(tf("%s/%s", D.dir, e->name)); break; } finish(tf("%s/%s", D.dir, e->name)); break; }
+        if (h.dbl) { if (e->dir) { enter(tf("%s/%s", D.dir, e->name)); break; } if (saving()) { picked = true; break; } finish(tf("%s/%s", D.dir, e->name)); break; }
     }
     if (move == 1 && D.sel < 0) D.sel = first;
     if (!shown) draw_label(c, F_UI, 14, rect(ct.x, ct.y + 16, ct.w, 30), D.n ? "Nothing matches the filter" : saving() ? "No files of this type here yet" : "No matching files in this folder", 1, T.faint);
@@ -166,7 +167,7 @@ void dialog_frame(void) {
         if (D.fresh) { ui_focus_text(nid, D.name); D.fresh = false; }
         ui_text(foot, nid, D.name, sizeof D.name, "name", 0);
     } else draw_label(c, F_UI, 13, foot, pictures ? "PNG, JPEG, SVG and BMP. You can also drop a file on the window." : "CTapJ projects end in .ctapj", 0, T.faint);
-    bool go = ui_button(ok, dir_sel && !saving() ? "Open folder" : act, NULL, BTN_PRIMARY, ready) || (ready && !ui_popup_open() && (ui.focus == nid || ui.focus == fid || !ui.focus) && ui_key(K_ENTER, 0));
+    bool go = picked | ui_button(ok, dir_sel && !saving() ? "Open folder" : act, NULL, BTN_PRIMARY, ready) || (ready && !ui_popup_open() && (ui.focus == nid || ui.focus == fid || !ui.focus) && ui_key(K_ENTER, 0));
     ui_layer_end();
     if (!go || !D.kind) return;
     if (!saving()) { const char *p = tf("%s/%s", D.dir, D.e[D.sel].name); if (dir_sel) enter(p); else finish(p); return; }

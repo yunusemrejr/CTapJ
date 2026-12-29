@@ -1,6 +1,7 @@
 /* app.c - the window around the screens: header, step rail, live preview, undo, files. */
 #include "app.h"
 #include "json.h"
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,9 +88,12 @@ void app_undo(bool redo) {
     int to = A.hist_at + (redo ? 1 : -1);
     if (to < 0 || to >= A.nhist) { ui_toast(0, redo ? "Nothing to redo" : "Nothing to undo"); return; }
     const char *err = NULL;
+    Page before[MAX_PAGES]; int nbefore = A.p.npages;
+    memcpy(before, A.p.pages, sizeof before);
     if (!project_read(&A.p, A.hist[to].s, A.hist[to].n, &err)) { ui_toast(2, "%s", err); return; }
     Parked *other = A.hist[redo ? to : A.hist_at].other;                 /* this step leads into another project */
     if (other) { swap_parked(other); other_project(); }
+    else if (nbefore == A.p.npages) for (int i = 0; i < nbefore; i++) override_move(&A.p, before[i].slug, A.p.pages[i].slug);      /* undoing a new title takes the edited page back too */
     A.hist_at = to; app_changed();
     Buf b = {0}; snapshot(&b); A.hist_hash = hash_bytes(b.p, b.n, 1); buf_free(&b);
     A.view.edit.field = FD_NONE; ui.focus = 0;
@@ -120,7 +124,7 @@ static bool session_load(void) {
     if (ok) {
         const JNode *j = json_parse(b.p, b.n, &m, &e);
         const char *file = json_str(j, "file", "");
-        if (file_exists(file)) { STR_SET(A.path, file); A.dirty = json_num(j, "changed", 1) != 0; }
+        if (file[0] == '/' && file_exists(file)) { STR_SET(A.path, file); A.dirty = json_num(j, "changed", 1) != 0; }
         json_free(m);
     }
     buf_free(&b);
@@ -129,6 +133,8 @@ static bool session_load(void) {
 static void title(void) { plat_title(tf("%s%s - CTapJ", A.dirty && A.path[0] ? "* " : "", A.p.name)); }
 static void open_project(const char *path) {
     const char *err = NULL;
+    char full[PATH_MAX];
+    if (realpath(path, full)) path = full;                               /* the session may be restored from another folder */
     Project q = {0};
     if (!project_load(&q, path, &err)) { ui_toast(2, "%s", err ? err : "The project could not be opened"); return; }
     bool first = !A.nhist, unsaved = !first && (A.dirty || !A.path[0]);

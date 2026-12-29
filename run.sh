@@ -132,7 +132,7 @@ done
 if [ ! -e "$OUT/ctapj" ] || [ -n "$(find "$OUT/obj" -name '*.o' -newer "$OUT/ctapj" -print | head -n 1)" ]; then     # also when linking failed the last time
     objects=$(for src in src/*.c; do printf '%s/obj/%s.o\n' "$OUT" "$(basename "$src" .c)"; done)
     ( IFS='
-'; "$CC" $(printf '%s\n' $LINK | tr ' ' '\n') -o "$OUT/ctapj" $objects -lm -ldl )
+'; "$CC" $(printf '%s\n' $LINK ${CFLAGS:-} | tr ' ' '\n') -o "$OUT/ctapj" $objects -lm -ldl )
     say "Ready: $(du -k "$OUT/ctapj" | cut -f1) KB, built in $(( $(date +%s) - STARTED )) s."
 fi
 
