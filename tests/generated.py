@@ -105,7 +105,9 @@ def test_cli(lang: str, base: Path) -> None:
     (work / "alpha.txt").write_text("first needle\nsecond\n")
     (work / "sub" / "beta.txt").write_text("a needle and a needle\n")
     (work / "bin.dat").write_bytes(b"\0needle")
-    env = {**os.environ, "HOME": str(home)}
+    env = {**os.environ, "HOME": str(home)}                                # the apps keep notes there
+    for name, folder in (("RUSTUP_HOME", ".rustup"), ("CARGO_HOME", ".cargo")):
+        env.setdefault(name, str(Path.home() / folder))                    # rustup looks for its compilers in the real one
     build = subprocess.run(["./run.sh", "--version"], cwd=app, env=env, capture_output=True, text=True)
     check("builds", build.returncode == 0 and "1.0.0" in build.stdout, build.stdout + build.stderr)
     if build.returncode:
