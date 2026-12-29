@@ -322,6 +322,10 @@ void path_svg(Path *p, const char *s) {
     }
 }
 
+/* A coordinate as a row or column number in 0..hi. Pictures from outside can hold anything,
+ * including "nan" and 1e38, and converting those to int is undefined. */
+static int bound(float v, int hi) { return v > 0 ? (int)MIN(v, (float)hi) : 0; }
+
 /* Accumulates the signed area of one edge. Each cell stores the change in coverage
  * relative to its left neighbour, so a running sum over the row gives exact
  * anti-aliased coverage without sorting edges or supersampling. */
@@ -329,14 +333,15 @@ static void acc_edge(float *A, int stride, int w, int h, float x0, float y0, flo
     if (y0 == y1) return;
     float dir = 1.f;
     if (y0 > y1) { float t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; dir = -1.f; }
-    if (y1 <= 0 || y0 >= (float)h) return;
+    if (!(y1 > 0 && y0 < (float)h)) return;
     float dxdy = (x1 - x0) / (y1 - y0), x = x0;
     if (y0 < 0) { x -= y0 * dxdy; y0 = 0; }
-    int yend = MIN(h, (int)ceilf(y1));
+    int yend = bound(ceilf(y1), h);
     for (int y = (int)y0; y < yend; y++) {
         float *row = A + (size_t)y * (size_t)stride;
         float dy = MIN((float)(y + 1), y1) - MAX((float)y, y0), xn = x + dxdy * dy, d = dy * dir;
-        float a = CLAMP(MIN(x, xn), 0.f, (float)w), b = CLAMP(MAX(x, xn), 0.f, (float)w);
+        float a = MIN(x, xn), b = MAX(x, xn);
+        a = a > 0 ? MIN(a, (float)w) : 0; b = b > a ? MIN(b, (float)w) : a;
         int i0 = (int)a, i1 = (int)ceilf(b);
         if (i1 <= i0 + 1) {
             float m = .5f * (a + b) - (float)i0;
@@ -387,8 +392,9 @@ void path_stroke_mask(const Path *p, u8 *mask, int w, int h, float s, float ox, 
         int j = dot ? i : i - 1;
         float ax = p->p[j].x * s + ox, ay = p->p[j].y * s + oy, bx = p->p[i].x * s + ox, by = p->p[i].y * s + oy;
         float dx = bx - ax, dy = by - ay, l2 = MAX(dx * dx + dy * dy, 1e-9f);
-        for (int y = MAX(0, (int)(MIN(ay, by) - hw - 1)); y < MIN(h, (int)(MAX(ay, by) + hw + 2)); y++)
-            for (int x = MAX(0, (int)(MIN(ax, bx) - hw - 1)); x < MIN(w, (int)(MAX(ax, bx) + hw + 2)); x++) {
+        int x1 = bound(MAX(ax, bx) + hw + 2, w), y1 = bound(MAX(ay, by) + hw + 2, h);
+        for (int y = bound(MIN(ay, by) - hw - 1, h); y < y1; y++)
+            for (int x = bound(MIN(ax, bx) - hw - 1, w); x < x1; x++) {
                 float px = (float)x + .5f - ax, py = (float)y + .5f - ay, t = CLAMP((px * dx + py * dy) / l2, 0.f, 1.f);
                 float ex = px - t * dx, ey = py - t * dy, v = CLAMP(hw + .5f - sqrtf(ex * ex + ey * ey), 0.f, 1.f);
                 u8 q = (u8)(v * 255.f + .5f), *m = mask + (size_t)y * (size_t)w + x;

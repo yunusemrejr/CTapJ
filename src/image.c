@@ -295,7 +295,7 @@ static Color svg_color(const char *doc, const char *v, Color cur) {
     if (!strncmp(v, "url(#", 5)) {                              /* gradients are flattened to their first stop */
         const char *id = tf("id=\"%.*s\"", (int)strcspn(v + 5, ")"), v + 5), *g0 = strstr(doc, id), *st = g0 ? strstr(g0, "<stop") : NULL;
         char val[64];
-        if (st && svg_attr(st, st + strcspn(st, ">"), "stop-color", val, sizeof val)) return svg_color(doc, val, cur);
+        if (st && svg_attr(st, st + strcspn(st, ">"), "stop-color", val, sizeof val) && strncmp(val, "url(", 4)) return svg_color(doc, val, cur);      /* a stop naming a gradient could name itself */
         return RGB(0x808080);
     }
     bool ok;
@@ -337,7 +337,7 @@ static bool svg_decode(const char *s, Image *im, const char **err) {
     float vb[4] = {0, 0, 0, 0};
     if (svg_attr(svg, e, "viewBox", v, sizeof v)) { char *q = v; for (int i = 0; i < 4; i++) { while (*q == ' ' || *q == ',') q++; vb[i] = strtof(q, &q); } }
     if (vb[2] <= 0) { if (svg_attr(svg, e, "width", v, sizeof v)) vb[2] = strtof(v, NULL); if (svg_attr(svg, e, "height", v, sizeof v)) vb[3] = strtof(v, NULL); }
-    if (vb[2] <= 0 || vb[3] <= 0) { vb[2] = vb[3] = 100; }
+    if (!(vb[2] > 1e-3f && vb[2] < 1e7f && vb[3] > 1e-3f && vb[3] < 1e7f)) { vb[2] = vb[3] = 100; }      /* also when it is not a number */
     float k = 512.f / MAX(vb[2], vb[3]);
     int w = MAX(1, (int)(vb[2] * k + .5f)), h = MAX(1, (int)(vb[3] * k + .5f));
     im->w = w; im->h = h; im->px = xcalloc((size_t)w * (size_t)h, 4);
@@ -359,7 +359,7 @@ static bool svg_decode(const char *s, Image *im, const char **err) {
         if (svg_attr(t, te, "fill", v, sizeof v)) c.fill = svg_color(s, v, c.fill);
         if (svg_attr(t, te, "stroke", v, sizeof v)) c.stroke = svg_color(s, v, c.stroke);
         if (svg_attr(t, te, "stroke-width", v, sizeof v)) c.sw = strtof(v, NULL);
-        if (svg_attr(t, te, "opacity", v, sizeof v)) c.op *= strtof(v, NULL);
+        if (svg_attr(t, te, "opacity", v, sizeof v)) { float o = strtof(v, NULL); c.op *= o > 0 ? MIN(o, 1) : 0; }
         if (svg_attr(t, te, "fill-rule", v, sizeof v)) c.evenodd = !strcmp(v, "evenodd");
         if (IS("g") || IS("svg")) { if (!self && sp < 31) st[++sp] = c; t = te + 1; continue; }
         path_reset(&p);
