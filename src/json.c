@@ -37,13 +37,15 @@ static char *string(P *p, size_t *len) {
         char c = *p->p;
         if ((u8)c < 32) { fail(p, "Line breaks are not allowed inside a string. Write \\n instead."); return NULL; }
         if (c != '\\') { *o++ = c; p->p++; continue; }
+        static const char base[] = "\"\"\\\\//b\bf\fn\nr\rt\t";
         c = p->p[1];
-        const char *map = strchr("\"\"\\\\//b\bf\fn\nr\rt\t", c), *base = "\"\"\\\\//b\bf\fn\nr\rt\t";
+        const char *map = c ? strchr(base, c) : NULL;                  /* strchr() would also find the end of the list */
         if (c == 'u') {
             int v = hex4(p->p + 2, p->end), lo;
             if (v < 0) { fail(p, "\\u needs four hexadecimal digits."); return NULL; }
             p->p += 6;
-            if (v >= 0xD800 && v < 0xDC00 && p->p[0] == '\\' && p->p[1] == 'u' && (lo = hex4(p->p + 2, p->end)) >= 0xDC00) { v = 0x10000 + ((v - 0xD800) << 10) + lo - 0xDC00; p->p += 6; }
+            if (v >= 0xD800 && v < 0xDC00 && p->p[0] == '\\' && p->p[1] == 'u' && (lo = hex4(p->p + 2, p->end)) >= 0xDC00 && lo < 0xE000) { v = 0x10000 + ((v - 0xD800) << 10) + lo - 0xDC00; p->p += 6; }
+            if (v >= 0xD800 && v < 0xE000) v = 0xFFFD;                    /* half a pair is not a character */
             char u[4]; int k = utf8_encode((u32)v, u);
             memcpy(o, u, (size_t)k); o += k;
         } else if (map && (map - base) % 2 == 0) { *o++ = map[1]; p->p += 2; }

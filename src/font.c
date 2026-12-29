@@ -95,7 +95,7 @@ void font_set_fallback(Font *f) { fallback = f; }
 static int lookup_glyph(const Font *f, u32 cp) {
     u32 t = f->cmap;
     if (u16be(f, t) == 12) {
-        u32 lo = 0, hi = u32at(f, t + 12);
+        u32 lo = 0, hi = MIN(u32at(f, t + 12), (u32)(f->n / 12));      /* a damaged count must not make the search endless */
         while (lo < hi) {
             u32 m = (lo + hi) / 2, r = t + 16 + m * 12, a = u32at(f, r), b = u32at(f, r + 4);
             if (cp < a) hi = m; else if (cp > b) lo = m + 1; else return (int)(u32at(f, r + 8) + cp - a);
