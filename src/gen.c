@@ -93,6 +93,21 @@ static void add_fields(Val *c, const Collection *k, const char *db) {
         val_set(v, "input", f->type == FT_NUMBER ? "number" : f->type == FT_DATE ? "date" : f->type == FT_EMAIL ? "email" : f->type == FT_URL ? "url" : "text");
     }
 }
+/* A forum or a contact form needs accounts even when "Login and signup" was not ticked: every
+ * page then links to /login. Whichever of the two pages the design lacks is written anyway. */
+static void add_auth_pages(Val *r, const Project *p) {
+    static const char *const text[2][4] = {{"login", "Log in", "Welcome back", ""}, {"signup", "Sign up", "Create your account", "The first account becomes the administrator."}};
+    Val *pages = val_list(r, "auth_pages");
+    for (int i = 0; i < 2; i++) {
+        bool drawn = false;
+        for (int g = 0; g < p->npages; g++) drawn |= str_eq(p->pages[g].slug, text[i][0]);
+        if (drawn) continue;
+        Val *v = val_item(pages);
+        val_set(v, "slug", text[i][0]); val_set(v, "title", text[i][1]); val_flag(v, "home", false);
+        Val *b = val_item(val_list(v, "blocks"));
+        val_set(b, "type", "auth"); val_set(b, "bind", text[i][0]); val_set(b, "tone", "plain"); val_set(b, "title", text[i][2]); val_set(b, "text", text[i][3]); val_set(b, "button", text[i][1]);
+    }
+}
 static void add_collection(Val *c, const Project *p, const Collection *k) {
     static const char *const acc[] = {"public", "user", "owner", "admin"};
     val_set(c, "name", k->name); val_set(c, "label", k->label); val_set(c, "parent", k->parent); val_set(c, "read", acc[k->read]); val_set(c, "create", acc[k->create]);
@@ -146,7 +161,8 @@ static Val *build_values(Project *p) {
     }
     val_set(r, "brand.font_url", url.p ? url.p : ""); buf_free(&url);
     val_int(r, "port", p->port); val_int(r, "win.w", p->win_w); val_int(r, "win.h", p->win_h); val_int(r, "win.side", p->npages > 1 ? 200 : 0);
-    val_flag(r, "data", data); val_flag(r, "auth", auth); val_flag(r, "admin", auth && (p->features[FEAT_ADMIN] || p->features[FEAT_AUTH]));
+    val_flag(r, "data", data); val_flag(r, "auth", auth); val_flag(r, "admin", auth);      /* the first account is an administrator, so it gets the panel */
+    if (auth) add_auth_pages(r, p);
 
     Val *cl = val_list(r, "collections");
     for (int i = 0; i < p->ncoll; i++) add_collection(val_item(cl), p, &p->coll[i]);

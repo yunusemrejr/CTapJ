@@ -22,6 +22,7 @@ database/schema.sql            <- common/schema.sql when db.sql
 
 # shared web front end
 public/@@{p.slug}.html         <- web/page.html for p in pages when web
+public/@@{p.slug}.html         <- web/page.html for p in auth_pages when web && auth
 public/record.html             <- web/record.html when web && data
 public/admin.html              <- web/admin.html when web && admin
 public/404.html                <- web/404.html when web
