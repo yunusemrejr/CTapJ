@@ -426,6 +426,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) error {
 	if method == "HEAD" {
 		method = "GET"
 	}
+@@if auth || data || tools
 	body := map[string]any{}
 	if method != "GET" {
 		var err error
@@ -433,6 +434,13 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
+@@else
+	if method != "GET" {
+		if _, err := readBody(w, r); err != nil {
+			return err
+		}
+	}
+@@end
 @@if auth
 	user, err := s.userOf(r)
 	if err != nil {
