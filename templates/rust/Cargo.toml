@@ -1,6 +1,6 @@
 [package]
 name = "@@{app.slug}"
-version = "@@{app.version|json}"
+version = "@@{app.semver}"
 description = "@@{app.tagline|json}"
 authors = ["@@{app.author|json}"]
 edition = "2021"

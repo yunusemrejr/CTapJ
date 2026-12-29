@@ -103,6 +103,20 @@ static const char *escape(const char *s, const char *from, const char *const *to
     buf_free(&b);
     return r;
 }
+/* One line that cannot end the comment around it in any language: no star-slash, no PHP end
+ * tag, no quotes that close a Python docstring, no backslash (Java reads \\u even in comments,
+ * and one at the end of a C++ comment pulls in the next line). */
+static const char *comment_text(const char *v) {
+    char *o = frame_alloc(2 * strlen(v) + 1), *q = o;
+    for (; *v; v++) {
+        char c = *v == '\n' ? ' ' : *v == '\\' ? '/' : *v == '"' ? '\'' : *v, before = q > o ? q[-1] : 0;
+        if (c == '\r') continue;
+        if ((before == '*' && c == '/') || (before == '/' && c == '*') || (before == '?' && c == '>')) *q++ = ' ';
+        *q++ = c;
+    }
+    *q = 0;
+    return o;
+}
 static const char *filter(const char *v, const char *name, size_t n) {
     #define F(x) (n == sizeof(x) - 1 && !memcmp(name, x, n))
     if (F("snake")) return to_snake(v);
@@ -114,7 +128,8 @@ static const char *filter(const char *v, const char *name, size_t n) {
     if (F("dollar")) return escape(v, "$", (const char *const[]){"\\$"});                                         /* PHP and shell double quotes */
     if (F("sq")) return escape(v, "\\'\r", (const char *const[]){"\\\\", "\\'", ""});                             /* 'single-quoted' string */
     if (F("br")) return escape(v, "\n", (const char *const[]){"<br>"});
-    if (F("line")) return escape(v, "\n\r", (const char *const[]){" ", ""});                                      /* safe inside a comment */
+    if (F("line")) return escape(v, "\n\r", (const char *const[]){" ", ""});                                      /* a single line of plain text */
+    if (F("comment")) return comment_text(v);
     if (F("upper") || F("lower")) { char *r = frame_alloc(strlen(v) + 1), *o = r; for (; *v; v++) *o++ = (char)(n == 5 && name[0] == 'u' ? toupper((u8)*v) : tolower((u8)*v)); *o = 0; return r; }
     #undef F
     tmpl_problems++;

@@ -1,5 +1,5 @@
 <?php
-// What @@{app.name|line} can do.
+// What @@{app.name|comment} can do.
 //
 // Every ability is a plain function that takes text and returns text. COMMANDS describes
 // them, so the interface can list, document and call them. To add your own: write a
@@ -142,7 +142,7 @@ function http_request(string $method, string $url, string $headers, string $body
         throw new RuntimeException('Only http and https addresses are supported.');
     }
     $list = array_values(array_filter(array_map('trim', explode("\n", $headers)), fn($h) => str_contains($h, ':')));
-    $list[] = 'User-Agent: @@{app.slug}/@@{app.version}';
+    $list[] = 'User-Agent: @@{app.slug}/@@{app.version|sq}';
     if ($body !== '') {
         $list[] = 'Content-Length: ' . strlen($body);
         if (!preg_grep('/^content-type:/i', $list)) {
@@ -629,7 +629,7 @@ function note_remove(string $number): string
 @@for c in cmds
 @@if c.custom
 
-/** @@{c.help|line} */
+/** @@{c.help|comment} */
 function @@{c.id}(string ...$args): string
 {
     // Your code goes here. As a start it fills the text below with the values entered.
@@ -646,7 +646,7 @@ const COMMANDS = [
 @@for c in cmds
     ['id' => '@@{c.id}', 'name' => '@@{c.name}', 'run' => '@@{c.id}@@{?c.id == 'hash_file':_sha256}@@{?c.id == 'base64_encode':_text}@@{?c.id == 'base64_decode':_text}', 'title' => '@@{c.title|sq}', 'help' => '@@{c.help|sq}', 'params' => [
 @@for p in c.params
-        ['name' => '@@{p.name}', 'label' => '@@{p.label|sq}', 'type' => '@@{p.type}', 'default' => '@@{p.default|sq}', 'choices' => ['@@{p.choice_list}']],
+        ['name' => '@@{p.name}', 'label' => '@@{p.label|sq}', 'type' => '@@{p.type}', 'default' => '@@{p.default|sq}', 'choices' => ['@@{p.choice_list|sq}']],
 @@end
     ]],
 @@end

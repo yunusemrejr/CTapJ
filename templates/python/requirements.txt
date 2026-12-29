@@ -1,4 +1,4 @@
-# @@{app.name|line} needs Python @@{lang.ver}. Packages beyond the standard library:
+# @@{app.name|comment} needs Python @@{lang.ver}. Packages beyond the standard library:
 @@if db.postgres
 psycopg[binary]>=3.2
 @@elif db.my

@@ -1,4 +1,4 @@
-//! @@{app.name|line}: @@{app.tagline|line}
+//! @@{app.name|comment}: @@{app.tagline|comment}
 @@if gui && target.win
 #![windows_subsystem = "windows"]
 @@end

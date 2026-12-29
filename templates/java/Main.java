@@ -1,6 +1,6 @@
 package app;
 
-/** Entry point of @@{app.name|line}. Start it with ./run.sh or: java -jar dist/@@{app.slug}.jar */
+/** Entry point of @@{app.name|comment}. Start it with ./run.sh or: java -jar dist/@@{app.slug}.jar */
 public final class Main {
     static final String NAME = "@@{app.name|json}";
     static final String TAGLINE = "@@{app.tagline|json}";

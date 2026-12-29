@@ -1,5 +1,5 @@
 // Keeps the pages available offline. Data always comes from the network.
-const CACHE = "@@{app.slug}-@@{app.version}";
+const CACHE = "@@{app.slug}-@@{app.version|json}";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/css/style.css", "/js/app.js", "/js/schema.js", "/logo.png"])));
   self.skipWaiting();

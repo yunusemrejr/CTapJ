@@ -1,4 +1,4 @@
--- Tables for @@{app.name|line} (@@{db.name}). Safe to run more than once.
+-- Tables for @@{app.name|comment} (@@{db.name}). Safe to run more than once.
 @@if auth
 @@if db.mssql
 IF OBJECT_ID('users') IS NULL

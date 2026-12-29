@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(@@{app.pkg} VERSION @@{app.version} LANGUAGES @@{?lang.c:C}@@{?lang.cpp:CXX})
+project(@@{app.pkg} VERSION @@{app.version_numbers} LANGUAGES @@{?lang.c:C}@@{?lang.cpp:CXX})
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)

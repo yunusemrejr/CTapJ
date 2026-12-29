@@ -1,4 +1,4 @@
-// What @@{app.name|line} can do.
+// What @@{app.name|comment} can do.
 //
 // Every ability is a plain function that takes text and returns text. COMMANDS describes
 // them, so the interface can list, document and call them. To add your own: write a
@@ -131,7 +131,7 @@ function column(head@@{?lang.ts:: string[]}, name@@{?lang.ts:: string})@@{?lang.
 async function http_request({ method, url, headers, body }@@{?lang.ts:: Args})@@{?lang.ts:: Promise<string>} {
   if (!url.includes("://")) url = "https://" + url;
   if (!/^https?:/i.test(url)) throw new Error("Only http and https addresses are supported.");
-  const list@@{?lang.ts:: [string, string][]} = [["User-Agent", "@@{app.slug}/@@{app.version}"]];
+  const list@@{?lang.ts:: [string, string][]} = [["User-Agent", "@@{app.slug}/@@{app.version|json}"]];
   for (const line of headers.split("\n")) {
     const at = line.indexOf(":");
     if (at > 0) list.push([line.slice(0, at).trim(), line.slice(at + 1).trim()]);
@@ -449,7 +449,7 @@ function note_remove({ number }@@{?lang.ts:: Args})@@{?lang.ts:: string} {
 @@for c in cmds
 @@if c.custom
 
-/** @@{c.help|line} */
+/** @@{c.help|comment} */
 function @@{c.id}(@@{?c.params:args}@@{?c.params && lang.ts:: Args})@@{?lang.ts:: string} {
   // Your code goes here. As a start it fills the text below with the values entered.
   let out = "@@{c.template|json}";
@@ -465,7 +465,7 @@ export const COMMANDS@@{?lang.ts:: Command[]} = [
 @@for c in cmds
   { id: "@@{c.id}", name: "@@{c.name}", title: "@@{c.title|json}", help: "@@{c.help|json}", run: @@{c.id}, params: [
 @@for p in c.params
-    { name: "@@{p.name}", label: "@@{p.label|json}", type: "@@{p.type}", default: "@@{p.default|json}", choices: "@@{p.choice_list}".split(",") },
+    { name: "@@{p.name}", label: "@@{p.label|json}", type: "@@{p.type}", default: "@@{p.default|json}", choices: "@@{p.choice_list|json}".split(",") },
 @@end
   ] },
 @@end

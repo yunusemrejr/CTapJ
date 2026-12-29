@@ -1,4 +1,4 @@
-// core.hpp - what @@{app.name|line} can do.
+// core.hpp - what @@{app.name|comment} can do.
 //
 // Every ability is a plain function: named text values in, new text out; problems are
 // thrown. commands() describes them, so the interface can list, document and call them.

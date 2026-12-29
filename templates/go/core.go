@@ -1,6 +1,6 @@
 package main
 
-// What @@{app.name|line} can do.
+// What @@{app.name|comment} can do.
 //
 // Every ability is a plain function that takes text and returns text. The commands table
 // describes them, so the interface can list, document and call them. To add your own:
@@ -333,7 +333,7 @@ func httpRequest(a map[string]string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "@@{app.slug}/@@{app.version}")
+	req.Header.Set("User-Agent", "@@{app.slug}/@@{app.version|json}")
 	if b := a["body"]; b != "" {
 		req.Header.Set("Content-Type", "text/plain")
 		if b[0] == '{' || b[0] == '[' {
@@ -996,7 +996,7 @@ func noteRemove(a map[string]string) (string, error) {
 @@for c in cmds
 @@if c.custom
 
-// @@{c.id|camel}: @@{c.help|line}
+// @@{c.id|camel}: @@{c.help|comment}
 func @@{c.id|camel}(a map[string]string) (string, error) {
 	// Your code goes here. As a start it fills the text below with the values entered.
 	out := "@@{c.template|json}"
@@ -1015,7 +1015,7 @@ var commands = []command{
 @@else
 	{id: "@@{c.id}", name: "@@{c.name}", title: "@@{c.title|json}", help: "@@{c.help|json}", run: @@{c.go_fn}, params: []param{
 @@for p in c.params
-		{"@@{p.name}", "@@{p.label|json}", "@@{p.type}", "@@{p.default|json}", strings.Split("@@{p.choice_list}", ",")},
+		{"@@{p.name}", "@@{p.label|json}", "@@{p.type}", "@@{p.default|json}", strings.Split("@@{p.choice_list|json}", ",")},
 @@end
 	}},
 @@end

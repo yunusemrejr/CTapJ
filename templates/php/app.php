@@ -1,6 +1,6 @@
 #!/usr/bin/env php
 <?php
-// Entry point of @@{app.name|line}. Start it with ./run.sh or: php app.php
+// Entry point of @@{app.name|comment}. Start it with ./run.sh or: php app.php
 declare(strict_types=1);
 
 error_reporting(E_ALL);

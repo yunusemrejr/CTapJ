@@ -257,7 +257,7 @@ static char *http_request(const Args *a, char **error) {
     char body_file[512] = "", config_file[512], command[700];
     Buf c = {0};
     buf_puts(&c, "silent\nshow-error\ninclude\nmax-time = 30\nheader = \"Expect:\"\n");
-    curl_option(&c, "user-agent", "@@{app.slug}/@@{app.version}");
+    curl_option(&c, "user-agent", "@@{app.slug}/@@{app.version|json}");
     curl_option(&c, "url", url);
     free(url);
     if (!compare_nocase(arg(a, "method"), "HEAD")) buf_puts(&c, "head\n"); else curl_option(&c, "request", *arg(a, "method") ? arg(a, "method") : "GET");
@@ -984,7 +984,7 @@ static char *note_remove(const Args *a, char **error) {
 @@for c in cmds
 @@if c.custom
 
-/* @@{c.help|line} */
+/* @@{c.help|comment} */
 static char *@@{c.id}(const Args *a, char **error) {
     /* Your code goes here. As a start it fills the text below with the values entered. */
     (void)a; (void)error;
@@ -1006,7 +1006,7 @@ const Command commands[] = {
 @@for c in cmds
     {"@@{c.id}", "@@{c.name}", "@@{c.title|json}", "@@{c.help|json}", @@{c.id}, {
 @@for p in c.params
-        {"@@{p.name}", "@@{p.label|json}", "@@{p.type}", "@@{p.default|json}", "@@{p.choice_list}"},
+        {"@@{p.name}", "@@{p.label|json}", "@@{p.type}", "@@{p.default|json}", "@@{p.choice_list|json}"},
 @@end
         {0}}},
 @@end

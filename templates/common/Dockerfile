@@ -1,4 +1,4 @@
-# Builds a small image that serves @@{app.name|line} on port @@{port}.
+# Builds a small image that serves @@{app.name|comment} on port @@{port}.
 @@if lang.python
 FROM python:@@{lang.ver}-slim
 WORKDIR /app

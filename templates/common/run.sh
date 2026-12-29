@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts @@{app.name|line}. Installs or builds what is missing on the first run.
+# Starts @@{app.name|comment}. Installs or builds what is missing on the first run.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 @@if !term

@@ -40,9 +40,10 @@ Lines that hold only a directive disappear from the output. Tests know `!`, `&&`
 | `sq` | safe inside a 'single-quoted' string |
 | `dollar` | also escapes `$`, for PHP and shell strings |
 | `br` | line breaks become `<br>` |
-| `line` | a single line, for comments |
+| `line` | a single line of plain text |
+| `comment` | a single line that cannot end the comment it stands in, in any language |
 
-Always filter text that a user typed. `html` and `json` are the ones you need most.
+Always filter text that a user typed. `html` and `json` are the ones you need most, and `comment` for anything inside a comment or docstring.
 
 ## The manifest
 
@@ -63,6 +64,7 @@ run.sh                   <- common/run.sh exec
 |---|---|
 | `app.name`, `app.tagline`, `app.about`, `app.author`, `app.email`, `app.website` | as entered |
 | `app.version`, `app.license`, `app.id`, `app.year` | |
+| `app.semver`, `app.version_numbers` | the version as `1.0.0-beta` for package files, or only its three numbers |
 | `app.slug`, `app.pkg`, `app.class` | the name as a file name, package name, class name |
 | `brand.primary`, `.accent`, `.bg`, `.fg`, `.surface`, `.line`, `.muted`, `.on_primary`, `.on_accent` | colours as `#rrggbb` |
 | `brand.primary_hex` and so on | without the `#` |

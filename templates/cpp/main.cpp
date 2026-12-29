@@ -1,4 +1,4 @@
-// Entry point of @@{app.name|line}.
+// Entry point of @@{app.name|comment}.
 #include "util.hpp"
 
 @@if kind.cli

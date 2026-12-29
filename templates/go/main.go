@@ -1,4 +1,4 @@
-// Command @@{app.slug}: @@{app.tagline|line}
+// Command @@{app.slug}: @@{app.tagline|comment}
 package main
 
 import "os"

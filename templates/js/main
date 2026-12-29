@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Entry point of @@{app.name|line}. Start it with ./run.sh or: node src/main.@@{src}
+// Entry point of @@{app.name|comment}. Start it with ./run.sh or: node src/main.@@{src}
 @@if kind.cli
 import { main } from "./cli.@@{src}";
 @@elif kind.tui
