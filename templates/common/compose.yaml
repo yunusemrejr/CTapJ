@@ -17,18 +17,27 @@ services:
 @@if db.postgres
     image: postgres:@@{db.ver}
     environment:
-      POSTGRES_DB: @@{db.database}
-      POSTGRES_USER: @@{db.user}
+      POSTGRES_DB: "@@{db.database|json}"
+      POSTGRES_USER: "@@{db.user|json}"
       POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
+@@if db.ver == '15' || db.ver == '16' || db.ver == '17'
+@@# up to 17 the image keeps its files in data/; a volume one level higher loses them with the container
+      - db-data:/var/lib/postgresql/data
+@@else
       - db-data:/var/lib/postgresql
+@@end
       - ./database:/docker-entrypoint-initdb.d:ro
-    healthcheck: { test: ["CMD", "pg_isready", "-U", "@@{db.user}"], interval: 5s, retries: 20 }
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "@@{db.user|json}"], interval: 5s, retries: 20 }
 @@elif db.mysql
     image: mysql:@@{db.ver}
     environment:
-      MYSQL_DATABASE: @@{db.database}
+      MYSQL_DATABASE: "@@{db.database|json}"
       MYSQL_ROOT_PASSWORD: ${APP_DB_PASSWORD}
+@@if db.user != 'root'
+      MYSQL_USER: "@@{db.user|json}"
+      MYSQL_PASSWORD: ${APP_DB_PASSWORD}
+@@end
     volumes:
       - db-data:/var/lib/mysql
       - ./database:/docker-entrypoint-initdb.d:ro
@@ -36,8 +45,12 @@ services:
 @@elif db.mariadb
     image: mariadb:@@{db.ver}
     environment:
-      MARIADB_DATABASE: @@{db.database}
+      MARIADB_DATABASE: "@@{db.database|json}"
       MARIADB_ROOT_PASSWORD: ${APP_DB_PASSWORD}
+@@if db.user != 'root'
+      MARIADB_USER: "@@{db.user|json}"
+      MARIADB_PASSWORD: ${APP_DB_PASSWORD}
+@@end
     volumes:
       - db-data:/var/lib/mysql
       - ./database:/docker-entrypoint-initdb.d:ro

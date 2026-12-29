@@ -2,9 +2,7 @@ data/
 dist/
 build/
 *.log
-@@if cfg.env
 .env
-@@end
 @@if lang.python
 __pycache__/
 .venv/

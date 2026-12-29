@@ -1,4 +1,7 @@
 .git
+@@if !cfg.env
+.env
+@@end
 data
 dist
 build
