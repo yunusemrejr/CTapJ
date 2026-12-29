@@ -332,6 +332,7 @@ void gen_zip(const Project *p, const FileSet *s, Buf *out) {
 }
 bool gen_write_dir(const FileSet *s, const char *dir) {
     for (int i = 0; i < s->n; i++) {
+        if (!path_inside(s->f[i].path)) return false;
         const char *path = tf("%s/%s", dir, s->f[i].path);
         if (!make_dirs(tf("%.*s", (int)(path_base(path) - path - 1), path)) || !file_write(path, s->f[i].data.p, s->f[i].data.n)) return false;
         if (s->f[i].exec) chmod(path, 0755);

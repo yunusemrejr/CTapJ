@@ -137,6 +137,15 @@ const char *path_ext(const char *path) {
     const char *b = path_base(path), *d = strrchr(b, '.');
     return d ? d + 1 : "";
 }
+bool path_inside(const char *p) {
+    if (!*p || strchr("/\\", *p) || (isalpha((u8)*p) && p[1] == ':')) return false;      /* "C:" and \ matter when the ZIP is unpacked on Windows */
+    for (;;) {
+        size_t n = strcspn(p, "/\\");
+        if (n == 2 && p[0] == '.' && p[1] == '.') return false;
+        if (!p[n]) return true;
+        p += n + 1;
+    }
+}
 
 /* Folds one Latin letter with a diacritic to plain ASCII so Turkish, French, German...
  * names still give usable identifiers ("Güneş Çay" -> "gunes-cay"). 0 = no mapping. */

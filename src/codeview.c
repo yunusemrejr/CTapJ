@@ -39,7 +39,7 @@ static void tree(Rect r) {
         ui_text(q, id, new_name, sizeof new_name, "folder/name.ext", TF_MONO);
         if (ok && new_name[0]) {
             if (gen_find(&A.files, new_name) >= 0) ui_toast(2, "%s exists already", new_name);
-            else if (new_name[0] == '/' || strstr(new_name, "..")) ui_toast(2, "Use a path inside the project, such as docs/notes.md");
+            else if (!path_inside(new_name)) ui_toast(2, "Use a path inside the project, such as docs/notes.md");
             else { override_set(&A.p, new_name, "", 0, false); A.over_rev++; app_files(); open_file(new_name); adding = false; }
         } else if (no || (ui.focus != id && !add)) adding = false;
     }
