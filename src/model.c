@@ -69,6 +69,8 @@ void block_move(Project *p, u32 id, int page, int at) {
     p->blocks[i] = b;
     p->nblocks++;
 }
+static bool name_taken(const Project *p, const char *name) { for (int i = 0; i < p->nblocks; i++) if (p->blocks[i].type == B_COMMAND && str_eq(p->blocks[i].name, name)) return true; return false; }
+int command_number(const Project *p) { int n = 1; while (name_taken(p, tf("command-%d", n))) n++; return n; }
 Block *block_duplicate(Project *p, u32 id) {
     int i = block_index(p, id);
     if (i < 0) return NULL;
@@ -78,6 +80,10 @@ Block *block_duplicate(Project *p, u32 id) {
     Block *b = block_add(p, copy.type, copy.page, at);
     copy.id = b->id;
     if (IS_WIDGET(copy.type)) { copy.x += 16; copy.y += 16; copy.name[0] = 0; }
+    if (copy.type == B_COMMAND && copy.name[0]) {                              /* a command is called by its name */
+        char name[32]; STR_SET(name, copy.name);
+        for (int k = 2; name_taken(p, copy.name); k++) STR_SET(copy.name, tf("%.26s-%d", name, k));
+    }
     *b = copy;
     return b;
 }
@@ -92,21 +98,50 @@ static Block *add(Project *p, int page, int type, const char *title, const char 
 }
 
 /* ---- pages and collections ------------------------------------------------------------- */
+static bool is_site(const Project *p) { return p->kind == KIND_WEB || p->kind == KIND_MULTI; }
+/* The address for a title, different from every page but `self`. */
+static void page_slug(const Project *p, int self, const char *title, char slug[40]) {
+    /* Files and folders every site has: a page called "Admin" must not replace the admin panel. */
+    static const char *const fixed = " admin record 404 api css js img ";
+    str_set(slug, 40, to_slug(title));
+    for (int k = 2;; k++) {
+        bool taken = is_site(p) && strstr(fixed, tf(" %s ", slug));
+        for (int i = 0; i < p->npages; i++) taken |= i != self && str_eq(p->pages[i].slug, slug);
+        if (!taken) return;
+        str_set(slug, 40, tf("%.32s-%d", to_slug(title), k));
+    }
+}
 int page_add(Project *p, const char *title, int feature) {
     if (p->npages == MAX_PAGES) return MAX_PAGES - 1;
     Page *g = &p->pages[p->npages];
     *g = (Page){.nav = true, .feature = feature};
     STR_SET(g->title, title);
-    char slug[40];
-    STR_SET(slug, p->npages ? to_slug(title) : "index");
-    for (int k = 2;; k++) {
-        bool taken = false;
-        for (int i = 0; i < p->npages; i++) taken |= str_eq(p->pages[i].slug, slug);
-        if (!taken) break;
-        STR_SET(slug, tf("%.32s-%d", to_slug(title), k));
-    }
-    STR_SET(g->slug, slug);
+    page_slug(p, p->npages, p->npages ? title : "index", g->slug);
     return p->npages++;
+}
+void page_readdress(Project *p, int page) {
+    if (!is_site(p) || page < 1 || page >= p->npages || p->pages[page].feature == FEAT_AUTH) return;      /* the start page is /, and every site links to /login and /signup */
+    char old[48], slug[40];
+    STR_SET(old, tf("/%s", p->pages[page].slug));
+    page_slug(p, page, p->pages[page].title, slug);
+    STR_SET(p->pages[page].slug, slug);
+    for (int i = 0; i < p->nblocks; i++) if (str_eq(p->blocks[i].link, old)) STR_SET(p->blocks[i].link, tf("/%s", slug));
+}
+bool link_broken(const Project *p, const Block *b) {
+    const char *to = NULL;
+    if (is_site(p) && (b->type == B_HERO || b->type == B_CTA || b->type == B_PRICING) && b->button[0] && b->link[0] == '/') to = b->link + 1;
+    if (p->kind == KIND_GUI && b->type == B_BUTTON && str_starts(b->bind, "goto:")) to = b->bind + 5;
+    if (!to || !*to || to[strspn(to, "abcdefghijklmnopqrstuvwxyz0123456789-")]) return false;             /* only addresses CTapJ itself hands out */
+    for (int i = 0; i < p->npages; i++) if (str_eq(p->pages[i].slug, to)) return false;
+    if (is_site(p) && (uses_auth(p) && (str_eq(to, "login") || str_eq(to, "signup") || str_eq(to, "admin")))) return false;
+    const Override *own = override_find(p, tf("public/%s.html", to));                                    /* or a page the user wrote in Code */
+    return !own || own->removed;
+}
+const Block *broken_links(const Project *p, int *count) {
+    const Block *first = NULL;
+    *count = 0;
+    for (int i = 0; i < p->nblocks; i++) if (link_broken(p, &p->blocks[i])) { if (!first) first = &p->blocks[i]; ++*count; }
+    return first;
 }
 void page_remove(Project *p, int page) {
     for (int i = p->nblocks; i-- > 0;) if (p->blocks[i].page == page) block_remove(p, p->blocks[i].id); else if (p->blocks[i].page > page) p->blocks[i].page--;
@@ -242,6 +277,7 @@ void feature_set(Project *p, int f, bool on) {
     for (int i = p->ncoll; i-- > 0;) if (p->coll[i].feature == f) coll_remove(p, i);
 }
 
+enum { TOOLS_PAGE = 99 };                                  /* Page.feature of the page that collects the tools */
 /* ---- abilities: a command, a tool block or a whole window screen, depending on the kind --------- */
 static Block *put(Project *p, int page, int type, float x, float y, float w, float h) {
     Block *b = block_add(p, type, page, -1);
@@ -307,6 +343,7 @@ void ability_set(Project *p, int a, bool on) {
     if (!on) {
         for (int i = p->npages; i-- > 0;) if (p->pages[i].feature == 100 + a && p->npages > 1) page_remove(p, i);
         for (int i = p->nblocks; i-- > 0;) if (str_eq(p->blocks[i].bind, ab->id) || str_eq(p->blocks[i].bind, tf("run:%s", ab->id))) block_remove(p, p->blocks[i].id);
+        for (int i = p->npages; i-- > 1;) { int any; if (p->pages[i].feature == TOOLS_PAGE && !page_blocks(p, i, &any, 1)) page_remove(p, i); }      /* the last tool takes its page along */
         return;
     }
     if (p->kind == KIND_GUI) {
@@ -316,8 +353,8 @@ void ability_set(Project *p, int a, bool on) {
     }
     if (p->kind == KIND_WEB || p->kind == KIND_MULTI) {
         int g = -1;
-        for (int i = 0; i < p->npages; i++) if (str_eq(p->pages[i].title, "Tools")) g = i;
-        if (g < 0) g = page_add(p, "Tools", 99);
+        for (int i = 0; i < p->npages; i++) if (p->pages[i].feature == TOOLS_PAGE || str_eq(p->pages[i].title, "Tools")) g = i;
+        if (g < 0) g = page_add(p, "Tools", TOOLS_PAGE);
         Block *b = add(p, g, B_TOOL, ab->name, ab->blurb, "Run", NULL, NULL);
         STR_SET(b->bind, ab->id);
         return;
@@ -434,7 +471,14 @@ const char *asset_add(Project *p, const char *file, const char **err) {
     if (!file_read(file, &b)) { *err = "This file could not be opened."; buf_free(&b); return NULL; }
     if (b.n > 12u << 20) { *err = "Pictures can be up to 12 MB."; buf_free(&b); return NULL; }
     const char *ext = path_ext(file), *base = path_base(file);
-    const char *name = tf("%.40s.%s", to_slug(tf("%.*s", (int)(strlen(base) - (*ext ? strlen(ext) + 1 : 0)), base)), *ext ? to_slug(ext) : "png");
+    const char *stem = to_slug(tf("%.*s", (int)(strlen(base) - (*ext ? strlen(ext) + 1 : 0)), base)), *end = *ext ? to_slug(ext) : "png";
+    char name[64];
+    STR_SET(name, tf("%.40s.%s", stem, end));
+    for (int k = 2;; k++) {                                  /* two folders can both hold an "image.png" */
+        const Asset *old = asset_find(p, name);
+        if (!old || (old->data.n == b.n && !memcmp(old->data.p, b.p, b.n))) break;
+        STR_SET(name, tf("%.36s-%d.%s", stem, k, end));
+    }
     Asset *a = asset_put(p, name, b.p, b.n, err);
     buf_free(&b);
     return a ? a->name : NULL;
@@ -521,6 +565,11 @@ static void b64_read(Buf *o, const char *s) {
     if (k % 4 == 2) buf_putc(o, (char)(v >> 4));
     if (k % 4 == 3) { buf_putc(o, (char)(v >> 10)); buf_putc(o, (char)(v >> 2)); }
 }
+static bool asset_used(const Project *p, const char *name) {
+    if (str_eq(p->logo, name)) return true;
+    for (int i = 0; i < p->nblocks; i++) if ((p->blocks[i].type == B_IMAGE || p->blocks[i].type == B_HERO) && str_eq(p->blocks[i].items, name)) return true;
+    return false;
+}
 void project_write(const Project *p, Buf *o, bool full) {
     buf_puts(o, "{\"ctapj\":1,"); write_members(o, p, M_PROJ, COUNT(M_PROJ));
     buf_puts(o, ",\n\"features\":[");
@@ -541,7 +590,8 @@ void project_write(const Project *p, Buf *o, bool full) {
     buf_putc(o, ']');
     if (full) {
         buf_puts(o, ",\n\"assets\":[");
-        for (int i = 0; i < p->nassets; i++) { buf_puts(o, i ? ",{\"name\":" : "{\"name\":"); json_quote(o, p->assets[i].name, strlen(p->assets[i].name)); buf_puts(o, ",\"data\":\""); b64_write(o, (u8 *)p->assets[i].data.p, p->assets[i].data.n); buf_puts(o, "\"}"); }
+        c = false;                                                      /* replaced pictures are only kept for undo */
+        for (int i = 0; i < p->nassets; i++) if (asset_used(p, p->assets[i].name)) { buf_puts(o, c ? ",{\"name\":" : "{\"name\":"); c = true; json_quote(o, p->assets[i].name, strlen(p->assets[i].name)); buf_puts(o, ",\"data\":\""); b64_write(o, (u8 *)p->assets[i].data.p, p->assets[i].data.n); buf_puts(o, "\"}"); }
         buf_puts(o, "],\n\"edited\":[");
         for (int i = 0; i < p->nover; i++) { buf_puts(o, i ? ",\n{\"path\":" : "{\"path\":"); json_quote(o, p->over[i].path, strlen(p->over[i].path)); buf_printf(o, ",\"removed\":%s,\"text\":", p->over[i].removed ? "true" : "false"); json_quote(o, p->over[i].text, p->over[i].n); buf_putc(o, '}'); }
         buf_putc(o, ']');

@@ -62,6 +62,8 @@ Click a block to select it, drag it to move it, double-click a text to rewrite i
 
 For web pages, **Desktop / Tablet / Phone** shows the same page at each width.
 
+A page gets its address from its title. Rename it and the address follows, together with every button that leads there. When a page is deleted, buttons that led to it are marked here and counted in *Ship*.
+
 A desktop button does what *When pressed* says: run an ability, open or save a file, go to a screen, and so on. An ability reads the fields whose *Field name* matches its parameters and writes to the field named `output`.
 
 ## 7. Code

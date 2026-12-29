@@ -231,6 +231,17 @@ static bool ability_row(Rect r, u32 id, const char *icon, const char *name, cons
     return *on != was;
 }
 static void clean_name(char *s) { for (char *q = s; *q; q++) { if (*q >= 'A' && *q <= 'Z') *q = (char)(*q + 32); else if (!((*q >= 'a' && *q <= 'z') || (*q >= '0' && *q <= '9' && q > s))) *q = '_'; } }
+static void add_field(Collection *k) {
+    Field *f = &k->f[k->nf];
+    *f = (Field){.type = FT_TEXT};
+    for (int n = k->nf + 1;; n++) {                    /* after removing one, "field_3" may still be there */
+        STR_SET(f->name, tf("field_%d", n));
+        int i = 0;
+        while (i < k->nf && !str_eq(k->f[i].name, f->name)) i++;
+        if (i == k->nf) break;
+    }
+    k->nf++;
+}
 static void collections(Rect *col) {
     Project *p = &A.p; Canvas *c = ui.cv;
     form_section(col, "What it stores", "Each kind of record becomes a table with forms, an API and access rules.");
@@ -263,7 +274,7 @@ static void collections(Rect *col) {
             ui_pop_id();
         }
         Rect foot = cut_top(&in, 34);
-        if (ui_button(cut_left(&foot, 112), "Add field", IC_PLUS, BTN_GHOST, k->nf < COUNT(k->f))) { k->f[k->nf] = (Field){.type = FT_TEXT}; STR_SET(k->f[k->nf].name, tf("field_%d", k->nf + 1)); k->nf++; }
+        if (ui_button(cut_left(&foot, 112), "Add field", IC_PLUS, BTN_GHOST, k->nf < COUNT(k->f))) add_field(k);
         bool shown = false;
         for (int q = 0; q < p->nblocks; q++) shown |= str_eq(p->blocks[q].bind, k->name);
         if (!shown && ui_button(cut_left(&foot, 150), "Make a page for it", NULL, BTN_GHOST, true)) {
@@ -333,7 +344,7 @@ void step_abilities(Rect r) {
             if (gone) { block_remove(p, b->id); break; }
         }
         Rect row = cut_top(&col, 40);
-        if (ui_button(cut_left(&row, 170), "Add a command", IC_PLUS, BTN_NORMAL, true)) { Block *b = block_add(p, B_COMMAND, 0, -1); STR_SET(b->title, tf("Command %d", n + 1)); STR_SET(b->name, tf("command-%d", n + 1)); }
+        if (ui_button(cut_left(&row, 170), "Add a command", IC_PLUS, BTN_NORMAL, true)) { Block *b = block_add(p, B_COMMAND, 0, -1); int k = command_number(p); STR_SET(b->title, tf("Command %d", k)); STR_SET(b->name, tf("command-%d", k)); }
     }
     if (any_local && !query[0]) { cut_top(&col, 6); draw_label(ui.cv, F_UI, 13.5f, cut_top(&col, 24), "Greyed-out abilities need access to a computer's own files or network.", 0, T.faint); }
     if (web && !query[0]) collections(&col);
@@ -550,6 +561,15 @@ void step_ship(Rect r) {
     fact(&col, "Contents", tf("%d files, %.0f KB%s", A.files.n, (double)total / 1024, edited ? tf(", %d edited by you", edited) : ""));
     buf_free(&t);
     cut_top(&col, 24);
+    int ndead; const Block *dead = broken_links(p, &ndead);
+    if (dead) {
+        const char *to = p->kind == KIND_GUI ? dead->bind + 5 : dead->link;
+        Rect w = cut_top(&col, 40);
+        draw_icon(c, IC_WARN, w.x, w.y + 8, 18, T.warn);
+        if (ui_button(cut_right(&w, 130), "Show me", NULL, BTN_NORMAL, true)) { A.view.page = dead->page; A.view.sel = dead->id; app_go(STEP_DESIGN); }
+        draw_label(c, F_UI, 14, rect(w.x + 28, w.y, w.w - 40, 36), ndead == 1 ? tf("One button leads to %s, which does not exist.", to) : tf("%d buttons lead to pages that do not exist, such as %s.", ndead, to), 0, T.text);
+        cut_top(&col, 16);
+    }
     Rect row = cut_top(&col, 46);
     if (ui_button(cut_left(&row, 230), A.shipped[0] ? "Generate again" : "Generate the app", IC_SHIP, BTN_PRIMARY, true)) app_generate();
     cut_left(&row, 10);
