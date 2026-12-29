@@ -18,11 +18,14 @@
 #      --uninstall    remove it again
 #      --test         generate and exercise real apps (needs python3)
 #
+#  CC and CFLAGS are respected:  CC=clang CFLAGS=-Werror ./run.sh --build-only
+#
 #  The only requirement is a C compiler. libX11, present on every desktop, is
 #  loaded when CTapJ starts, so no -dev packages are needed.
 # ============================================================================
 set -eu
-cd "$(dirname "$0")"
+CALLER=$(pwd)
+CDPATH='' cd -- "$(dirname -- "$0")"
 ROOT=$(pwd)
 
 say()  { printf '%s\n' "$*"; }
@@ -81,6 +84,12 @@ if [ "$MODE" = debug ]; then
 else
     FLAGS="$STD -O2 -ffunction-sections -fdata-sections -Wall -Wextra"; LINK="-Wl,--gc-sections -s"
 fi
+FLAGS="$FLAGS ${CFLAGS:-}"
+# Objects made by another compiler or with other options are not reused
+if [ "$(cat "$OUT/obj/made-with" 2>/dev/null)" != "$CC $FLAGS" ]; then
+    rm -f "$OUT"/obj/*.o
+    printf '%s\n' "$CC $FLAGS" > "$OUT/obj/made-with"
+fi
 
 # newer FILE THAN...  succeeds when FILE is missing or older than one of the others
 stale() {
@@ -92,7 +101,6 @@ stale() {
 HEADERS=$(find src -name '*.h')
 JOBS=$( (getconf _NPROCESSORS_ONLN || echo 2) 2>/dev/null )
 STARTED=$(date +%s)
-BUILT=0
 
 # ---- 1. the asset packer, 2. the asset blob ------------------------------------
 if stale "$OUT/pack" tools/pack.c src/deflate.c src/base.c $HEADERS; then
@@ -109,7 +117,6 @@ running=0
 for src in src/*.c; do
     obj="$OUT/obj/$(basename "$src" .c).o"
     if stale "$obj" "$src" $HEADERS; then
-        BUILT=$((BUILT + 1))
         rm -f "$obj"
         "$CC" $FLAGS -DCTAPJ_BLOB="\"$OUT/assets.bin\"" -c "$src" -o "$obj" &
         running=$((running + 1))
@@ -122,7 +129,7 @@ for src in src/*.c; do
 done
 
 # ---- 4. link -------------------------------------------------------------------------
-if [ "$BUILT" -gt 0 ] || [ ! -e "$OUT/ctapj" ]; then
+if [ ! -e "$OUT/ctapj" ] || [ -n "$(find "$OUT/obj" -name '*.o' -newer "$OUT/ctapj" -print | head -n 1)" ]; then     # also when linking failed the last time
     objects=$(for src in src/*.c; do printf '%s/obj/%s.o\n' "$OUT" "$(basename "$src" .c)"; done)
     ( IFS='
 '; "$CC" $(printf '%s\n' $LINK | tr ' ' '\n') -o "$OUT/ctapj" $objects -lm -ldl )
@@ -134,7 +141,15 @@ case "$MODE" in
     build) exit 0 ;;
     test)
         command -v python3 >/dev/null 2>&1 || fail "The tests need python3."
-        CTAPJ="$OUT/ctapj" exec python3 tests/generated.py "$@" ;;
+        CTAPJ="$OUT/ctapj"; export CTAPJ
+        failed=0
+        python3 tests/generated.py "$@" || failed=1
+        if [ $# -eq 0 ]; then                                             # everything: the smaller tests as well
+            for t in tests/test_*.py; do
+                [ ! -e "$t" ] || python3 "$t" || failed=1
+            done
+        fi
+        exit $failed ;;
     install)
         mkdir -p "$BIN_DIR" "$(dirname "$MENU")" "$(dirname "$ICON")"
         cp "$OUT/ctapj" "$BIN_DIR/ctapj"
@@ -144,4 +159,5 @@ case "$MODE" in
         say "Installed. Start CTapJ from your application menu, or type: $BIN_DIR/ctapj"
         exit 0 ;;
 esac
+cd -- "$CALLER"                                                              # file names on the command line are relative to here
 exec "$OUT/ctapj" "$@"

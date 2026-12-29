@@ -74,9 +74,12 @@ One flat buffer, an index of line starts, and one byte of lexer state per line. 
 |---|---|
 | `./run.sh --test` | generates tools and servers in every installed language, starts them, and compares their behaviour |
 | `./run.sh --test python go` | only these languages |
+| `tests/test_*.py` | smaller tests with one subject each. `--test` without languages runs them too; a new file is picked up by its name |
 | `./run.sh --debug` | runs CTapJ with address, leak and undefined-behaviour checks |
 | `cc -fsyntax-only -Isrc tests/abi_check.c` | X11 structure layouts (needs `libx11-dev`) |
 | `CTAPJ_LINT=1 build/ctapj --example 0 out` | reports unknown names in templates |
+
+`.github/workflows/ci.yml` runs all of this for every pull request: both compilers with warnings as errors, every example and the window itself with sanitizers, and the generated apps.
 
 ## Style
 

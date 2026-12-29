@@ -1,0 +1,49 @@
+# Builds CTapJ with two compilers, opens its window under sanitizers and tests the apps it makes.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - run: CC=${{ matrix.cc }} CFLAGS=-Werror ./run.sh --build-only
+      - run: ./build/ctapj --list
+      - name: X11 structure layouts
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq libx11-dev libxext-dev
+          ${{ matrix.cc }} -fsyntax-only -Isrc tests/abi_check.c
+
+  window:
+    runs-on: ubuntu-latest
+    env:
+      ASAN_OPTIONS: detect_leaks=0
+      UBSAN_OPTIONS: halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb libx11-6 libxext6
+      - run: ./run.sh --debug --version
+      - name: Every example without a window
+        run: for i in $(seq 0 17); do CTAPJ_LINT=1 ./build/debug/ctapj --example $i /tmp/$i.zip; done
+      - name: Open, draw, close
+        run: xvfb-run -a sh -c './build/debug/ctapj & sleep 6; kill $!; wait $!'
+
+  apps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: sudo apt-get update -q && sudo apt-get install -yq cmake pkg-config libsqlite3-dev
+      - run: ./run.sh --test
