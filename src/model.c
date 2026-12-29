@@ -578,7 +578,7 @@ bool project_read(Project *p, const char *s, size_t n, const char **err) {
     for (const JNode *c = a ? a->child : NULL; c; c = c->next) {
         int t = (int)json_num(c, "type", -1);
         if (t < 0 || t >= B_COUNT) continue;
-        Block *b = block_add(&q, t, 0, -1);
+        Block *b = block_add(&q, t, (int)json_num(c, "page", 0), -1);           /* its own page, or later pages end up in reverse order */
         u32 id = b->id;
         *b = (Block){.id = id};
         read_members(c, b, M_BLOCK, COUNT(M_BLOCK));
