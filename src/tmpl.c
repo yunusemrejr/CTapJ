@@ -46,6 +46,11 @@ static const Val *lookup(const Val *sc, const char *key, size_t n) {
     return NULL;
 }
 const char *val_get(const Val *m, const char *key) { const Val *v = lookup(m, key, strlen(key)); return v && v->str ? v->str : ""; }
+bool val_some(const Val *m, const char *list, const char *key) {
+    const Val *l = lookup(m, list, strlen(list));
+    for (const Val *it = l ? l->child : NULL; it; it = it->next) { const Val *v = find(it, key, strlen(key)); if (v && v->str && *v->str) return true; }
+    return false;
+}
 static const char *get(const Val *sc, const char *k, size_t n) {
     const Val *v = lookup(sc, k, n);
     if (!v) { tmpl_problems++; if (getenv("CTAPJ_LINT")) fprintf(stderr, "template: unknown name %.*s\n", (int)n, k); return ""; }

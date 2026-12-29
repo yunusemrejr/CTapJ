@@ -87,6 +87,7 @@ run.sh                   <- common/run.sh exec
 | `opt.docker`, `opt.ci`, `opt.webfonts`, `opt.launcher` | extras |
 | `auth`, `admin`, `data`, `tools` | accounts, admin panel, stores records, has abilities |
 | `use.<ability>`, `need.<helper>` | the ability, or a helper it relies on, is part of the app |
+| `need.params` | at least one command takes values |
 
 ### Lists
 

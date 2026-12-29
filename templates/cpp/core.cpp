@@ -17,6 +17,9 @@
 @@if use.dns_lookup || use.sort_lines
 #include <set>
 @@end
+@@if need.csv
+#include <utility>
+@@end
 @@if use.http_request || use.port_scan || use.dns_lookup || use.system_info
 #ifdef _WIN32
 #include <winsock2.h>

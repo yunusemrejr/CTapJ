@@ -207,6 +207,7 @@ static Val *build_values(Project *p) {
     for (int i = 0; i < NABILITIES; i++) val_flag(r, tf("use.%s", ABILITIES[i].id), seen[i]);
     for (int k = 0; k < COUNT(needs); k++) { bool on = false; for (int i = 0; i < NABILITIES; i++) on |= seen[i] && strstr(needs[k][1], ABILITIES[i].id); val_flag(r, tf("need.%s", needs[k][0]), on); }
     val_flag(r, "tools", web && *val_get(r, "cmds"));
+    val_flag(r, "need.params", val_some(r, "cmds", "params"));                     /* some command takes values */
     return r;
 }
 

@@ -31,6 +31,7 @@ Val *val_list(Val *map, const char *key);
 Val *val_item(Val *list);                               /* appends a new map */
 Val *val_child(Val *map, const char *key);              /* a nested map: "b.coll.name" */
 const char *val_get(const Val *map, const char *key);   /* "" when missing */
+bool val_some(const Val *map, const char *list, const char *key);     /* true when any entry of the list has a non-empty member of that name */
 
 const char *template_text(const char *name);            /* user folder first, then built in; NULL if unknown */
 bool tmpl_test(const Val *root, const char *expr);

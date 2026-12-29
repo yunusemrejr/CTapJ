@@ -26,7 +26,9 @@ import (
 	"encoding/json"
 @@end
 	"errors"
+@@if need.json || need.csv || need.walk || need.notes || use.http_request || use.port_scan || use.dns_lookup || use.markdown_to_html || use.text_stats || use.system_info
 	"fmt"
+@@end
 @@if use.markdown_to_html
 	"html"
 @@end
@@ -51,7 +53,7 @@ import (
 @@if need.walk || use.hash_file || need.notes || use.system_info
 	"os"
 @@end
-@@if need.walk || need.notes || use.hash_file
+@@if need.walk || need.notes
 	"path/filepath"
 @@end
 @@if use.markdown_to_html || use.json_to_yaml
@@ -66,7 +68,9 @@ import (
 @@if need.csv || use.port_scan || use.timestamp || use.note_remove
 	"strconv"
 @@end
+@@if need.params || need.notes || use.system_info
 	"strings"
+@@end
 @@if use.port_scan
 	"sync"
 @@end
