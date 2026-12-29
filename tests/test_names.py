@@ -56,12 +56,12 @@ def test_commands(lang: str, base: Path) -> None:
         FORMAT_JSON,
         own("greet", "Hi {name}", "name|Name|text|x"), own("greet", "Again {name}", "name|Name|text|y"),
         own("command-3", "a"), own("command3", "b"),                                       # the same word in camelCase
-        own("json-format", "mine"), own("help", "helped"),                                 # taken by an ability and by the program
+        own("hint", "Hint: {help}", "help|Help|text|call me"), own("json-format", "mine"), own("help", "helped"),                                 # taken by an ability and by the program
         own("twice", "{word} {word_2}", "word|Word|text|1\nword|Word|text|2"),
         own("type", "{type}{class}", 'type|Type|te"xt|t\nclass|Class|text|c'),
         own("pick", "{c}", 'c|C|choice:a "b",c\'d\\,$x|$x'),
         own("nasty", NASTY, title=NASTY)])
-    for args, want in (("greet",), "Hi x"), (("greet-2",), "Again y"), (("greet", "--name", "Z"), "Hi Z"), (("command-3",), "a"), (("command3",), "b"), (("json-format-2",), "mine"), \
+    for args, want in (("greet",), "Hi x"), (("greet-2",), "Again y"), (("greet", "--name", "Z"), "Hi Z"), (("command-3",), "a"), (("command3",), "b"), (("hint",), "Hint: call me"), (("json-format-2",), "mine"), \
             (("json-format", "[1]"), "[\n  1\n]"), (("help-2",), "helped"), (("twice",), "1 2"), (("type",), "tc"), (("pick",), "$x"), (("nasty",), NASTY):
         got = run(app, *args)
         check(f"{lang}: {' '.join(args)}", got == want, f"got {got!r}, wanted {want!r}")

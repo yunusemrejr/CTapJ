@@ -337,8 +337,8 @@ static bool svg_decode(const char *s, Image *im, const char **err) {
     float vb[4] = {0, 0, 0, 0};
     if (svg_attr(svg, e, "viewBox", v, sizeof v)) { char *q = v; for (int i = 0; i < 4; i++) { while (*q == ' ' || *q == ',') q++; vb[i] = strtof(q, &q); } }
     if (vb[2] <= 0) { if (svg_attr(svg, e, "width", v, sizeof v)) vb[2] = strtof(v, NULL); if (svg_attr(svg, e, "height", v, sizeof v)) vb[3] = strtof(v, NULL); }
-    if (!(vb[2] > 1e-3f && vb[2] < 1e7f && vb[3] > 1e-3f && vb[3] < 1e7f)) { vb[2] = vb[3] = 100; }      /* also when it is not a number */
     float k = 512.f / MAX(vb[2], vb[3]);
+    if (!(vb[2] > 0 && vb[3] > 0 && k > 0 && isfinite(k))) { vb[2] = vb[3] = 100; k = 5.12f; }      /* also when it is not a number */
     int w = MAX(1, (int)(vb[2] * k + .5f)), h = MAX(1, (int)(vb[3] * k + .5f));
     im->w = w; im->h = h; im->px = xcalloc((size_t)w * (size_t)h, 4);
     u8 *mask = xmalloc((size_t)w * (size_t)h);

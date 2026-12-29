@@ -101,12 +101,16 @@ static Block *add(Project *p, int page, int type, const char *title, const char 
 static bool is_site(const Project *p) { return p->kind == KIND_WEB || p->kind == KIND_MULTI; }
 /* The address for a title, different from every page but `self`. */
 static void page_slug(const Project *p, int self, const char *title, char slug[40]) {
-    /* Files and folders every site has: a page called "Admin" must not replace the admin panel. */
-    static const char *const fixed = " admin record 404 api css js img ";
+    /* Files and folders every site has: a page called "Admin" must not replace the admin panel.
+     * /login and /signup are for pages that hold such a form. */
+    bool form = p->pages[self].feature == FEAT_AUTH;
+    for (int i = 0; i < p->nblocks; i++) form |= p->blocks[i].page == self && p->blocks[i].type == B_AUTH;
+    const char *fixed = form ? " admin record 404 api css js img " : " admin record 404 api css js img login signup ";
     str_set(slug, 40, to_slug(title));
     for (int k = 2;; k++) {
         bool taken = is_site(p) && strstr(fixed, tf(" %s ", slug));
         for (int i = 0; i < p->npages; i++) taken |= i != self && str_eq(p->pages[i].slug, slug);
+        if (is_site(p) && !str_eq(p->pages[self].slug, slug)) taken |= override_find(p, tf("public/%s.html", slug)) != NULL;      /* a page the user wrote in Code */
         if (!taken) return;
         str_set(slug, 40, tf("%.32s-%d", to_slug(title), k));
     }
@@ -119,11 +123,16 @@ int page_add(Project *p, const char *title, int feature) {
     page_slug(p, p->npages, p->npages ? title : "index", g->slug);
     return p->npages++;
 }
+void override_move(Project *p, const char *from, const char *to) {
+    if (str_eq(from, to) || override_find(p, tf("public/%s.html", to))) return;
+    for (int i = 0; i < p->nover; i++) if (str_eq(p->over[i].path, tf("public/%s.html", from))) { free(p->over[i].path); p->over[i].path = xstrdup(tf("public/%s.html", to)); return; }
+}
 void page_readdress(Project *p, int page) {
     if (!is_site(p) || page < 1 || page >= p->npages || p->pages[page].feature == FEAT_AUTH) return;      /* the start page is /, and every site links to /login and /signup */
     char old[48], slug[40];
     STR_SET(old, tf("/%s", p->pages[page].slug));
     page_slug(p, page, p->pages[page].title, slug);
+    override_move(p, p->pages[page].slug, slug);
     STR_SET(p->pages[page].slug, slug);
     for (int i = 0; i < p->nblocks; i++) if (str_eq(p->blocks[i].link, old)) STR_SET(p->blocks[i].link, tf("/%s", slug));
 }

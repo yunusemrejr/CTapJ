@@ -102,6 +102,7 @@ bool uses_data(const Project *p);
 const Override *override_find(const Project *p, const char *path);
 void override_set(Project *p, const char *path, const char *text, size_t n, bool removed);
 void override_clear(Project *p, const char *path);
+void override_move(Project *p, const char *from, const char *to);     /* the edited file of a page whose address changed */
 
 /* ---- storage --------------------------------------------------------------------------- */
 void project_write(const Project *p, Buf *out, bool full);     /* full: with pictures and edited files */
