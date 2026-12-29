@@ -73,6 +73,7 @@ bool  str_ends(const char *s, const char *suffix);
 bool  str_match(const char *hay, const char *query);
 const char *path_base(const char *path);
 const char *path_ext(const char *path);                  /* "" when there is none */
+bool  path_inside(const char *path);                     /* relative and never climbs out of its folder with ".." */
 /* Identifier styles, all returned in the frame arena. */
 const char *to_slug(const char *s);     /* "My App" -> "my-app"  */
 const char *to_snake(const char *s);    /* "My App" -> "my_app"  */

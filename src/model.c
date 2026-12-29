@@ -548,10 +548,21 @@ void project_write(const Project *p, Buf *o, bool full) {
     }
     buf_puts(o, "}\n");
 }
+/* A project file can come from somebody else. Nothing in it may name a file outside the
+ * folder the app is generated into. */
+static bool stays_inside(const JNode *j) {
+    static const char *const lists[][2] = {{"pages", "slug"}, {"assets", "name"}, {"edited", "path"}};
+    for (int i = 0; i < COUNT(lists); i++) {
+        const JNode *a = json_get(j, lists[i][0]);
+        for (const JNode *c = a ? a->child : NULL; c; c = c->next) if (!path_inside(json_str(c, lists[i][1], "-"))) return false;
+    }
+    return true;
+}
 bool project_read(Project *p, const char *s, size_t n, const char **err) {
     JMem *mem; JError e;
     const JNode *j = json_parse(s, n, &mem, &e);
     if (!j || !json_get(j, "ctapj")) { *err = "This is not a CTapJ project file."; json_free(mem); return false; }
+    if (!stays_inside(j)) { *err = "This project was not opened: it names files outside its own folder."; json_free(mem); return false; }
     bool full = json_get(j, "assets") != NULL;
     Project q;
     project_init(&q);
