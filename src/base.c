@@ -3,6 +3,7 @@
 #include "base.h"
 #include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -266,12 +267,19 @@ bool file_read(const char *path, Buf *out) {
     return ok;
 }
 bool file_write(const char *path, const void *data, size_t n) {
-    char tmp[4096];
+    char tmp[4096], real[PATH_MAX];
+    struct stat old;
+    bool replace = stat(path, &old) == 0 && S_ISREG(old.st_mode);
+    if (replace && realpath(path, real)) path = real;                 /* write through a link instead of replacing it */
     if (snprintf(tmp, sizeof tmp, "%s.tmp%d", path, (int)getpid()) >= (int)sizeof tmp) return false;
     FILE *f = fopen(tmp, "wb");
     if (!f) return false;
     bool ok = (n == 0 || fwrite(data, 1, n, f) == n);
     ok = (fflush(f) == 0) && ok;
+    if (replace) {                                                    /* the old version goes only once the new one is on disk */
+        if (fchmod(fileno(f), old.st_mode & 07777) != 0) errno = 0;   /* some file systems have no permissions */
+        if (fsync(fileno(f)) != 0 && (errno == EIO || errno == ENOSPC || errno == EDQUOT)) ok = false;
+    }
     ok = (fclose(f) == 0) && ok;
     if (ok) ok = rename(tmp, path) == 0;
     if (!ok) unlink(tmp);

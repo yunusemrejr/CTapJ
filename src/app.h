@@ -19,13 +19,17 @@
 typedef enum { STEP_START, STEP_STACK, STEP_ABILITIES, STEP_BRAND, STEP_DETAILS, STEP_DESIGN, STEP_CODE, STEP_SHIP, STEP_COUNT } Step;
 typedef enum { DLG_NONE, DLG_OPEN, DLG_SAVE, DLG_SHIP, DLG_LOGO, DLG_PICTURE } DialogKind;
 
+/* What an undo snapshot leaves out. When another project takes over the window, these wait next
+ * to the undo step and are swapped back in when the user goes back over it. */
+typedef struct { Asset *assets; int nassets; Override *over; int nover; char path[1024]; } Parked;
+
 typedef struct {
     Project p;
     int     step;
     char    path[1024];                       /* project file, "" until saved */
     bool    dirty, quit;
     /* undo: serialised projects, see history_tick() */
-    struct { char *s; size_t n; } hist[100]; int nhist, hist_at; u32 hist_hash; double hist_time;
+    struct { char *s; size_t n; Parked *other; } hist[100]; int nhist, hist_at; u32 hist_hash; double hist_time;
     double  autosave_at;
     /* design and code */
     Preview view, mini;
@@ -45,6 +49,8 @@ void app_files(void);                         /* brings A.files up to date with 
 void app_generate(void);                      /* asks where to put the ZIP */
 void app_go(int step);
 void app_undo(bool redo);
+void app_take(Project *q, const char *path);  /* shows q instead; Ctrl+Z returns to the project before it */
+void app_changed(void);                       /* pictures and code edits are not in the undo history: say so by hand */
 void app_picture(const char *file);           /* logo or block picture, from the dialog or a drop */
 void history_reset(void);
 void dialog_result(DialogKind kind, const char *path);

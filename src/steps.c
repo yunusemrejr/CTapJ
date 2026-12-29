@@ -144,8 +144,8 @@ void step_start(Rect r) {
         draw_label(c, F_UI, 13, rect(b.x + 14, b.y + th + 25, b.w - 28, 18), x->blurb, 0, T.dim);
         draw_label(c, F_UI, 12.5f, rect(b.x + 14, b.y + th + 45, b.w - 28, 18), tf("%s, %s", KINDS[x->kind].name, LANGS[x->lang].name), 0, T.faint);
         if (h.clicked) {
-            project_example(&A.p, i);
-            A.view.page = A.mini.page = 0; A.view.sel = 0; A.view.zoom = 0; A.path[0] = 0; A.over_rev++; editor_free(&A.ed);
+            Project q = {0};
+            project_example(&q, i); app_take(&q, "");
             app_go(STEP_STACK);
             ui_toast(1, "%s loaded. Ctrl+Z brings the previous project back.", x->name);
         }
@@ -154,9 +154,10 @@ void step_start(Rect r) {
     form_section(&col, "Start empty", NULL);
     Grid e = grid(&col, KIND_COUNT, 310, 58, 12);
     for (int i = 0; i < KIND_COUNT; i++) if (choice(cell(&e, i), ui_id(KINDS[i].id), false, KINDS[i].icon, NULL, KINDS[i].name, KINDS[i].blurb, true)) {
-        project_free(&A.p); project_init(&A.p); project_set_kind(&A.p, i);
-        A.view.page = A.mini.page = 0; A.view.sel = 0; A.path[0] = 0; A.over_rev++; editor_free(&A.ed);
+        Project q;
+        project_init(&q); project_set_kind(&q, i); app_take(&q, "");
         app_go(STEP_STACK);
+        ui_toast(1, "An empty project. Ctrl+Z brings the previous one back.");
     }
     page_end(view, col, NULL);
 }
