@@ -82,6 +82,13 @@ static void projects(const char *dir) {
     app_undo(false); CHECK(override_find(&A.p, "public/new-page.html") && !override_find(&A.p, "public/team.html"));
     app_undo(true); CHECK(override_find(&A.p, "public/team.html"));
 
+    Project web = {0}; project_init(&web);                                       /* another kind puts the same pages in another order */
+    feature_set(&web, FEAT_SERVICES, true); feature_set(&web, FEAT_ABOUT, true);
+    override_set(&web, "public/services.html", "mine", 4, false); app_take(&web, "");
+    project_set_kind(&A.p, KIND_MULTI); same = (Project){0}; project_example(&same, 1); app_take(&same, "");
+    app_undo(false); CHECK(A.p.kind == KIND_MULTI && override_find(&A.p, "public/services.html"));
+    app_undo(false); CHECK(A.p.kind == KIND_WEB && override_find(&A.p, "public/services.html") && !override_find(&A.p, "public/about.html"));
+
     char here[1024]; CHECK(getcwd(here, sizeof here) && chdir(dir) == 0);        /* a relative name on the command line */
     dialog_result(DLG_OPEN, "first.ctapj");
     CHECK(A.path[0] == '/' && str_ends(A.path, "/first.ctapj") && chdir(here) == 0);

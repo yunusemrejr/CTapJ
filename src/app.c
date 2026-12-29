@@ -88,12 +88,16 @@ void app_undo(bool redo) {
     int to = A.hist_at + (redo ? 1 : -1);
     if (to < 0 || to >= A.nhist) { ui_toast(0, redo ? "Nothing to redo" : "Nothing to undo"); return; }
     const char *err = NULL;
-    Page before[MAX_PAGES]; int nbefore = A.p.npages;
+    Page before[MAX_PAGES]; int nbefore = A.p.npages, kind = A.p.kind;
     memcpy(before, A.p.pages, sizeof before);
     if (!project_read(&A.p, A.hist[to].s, A.hist[to].n, &err)) { ui_toast(2, "%s", err); return; }
     Parked *other = A.hist[redo ? to : A.hist_at].other;                 /* this step leads into another project */
     if (other) { swap_parked(other); other_project(); }
-    else if (nbefore == A.p.npages) for (int i = 0; i < nbefore; i++) override_move(&A.p, before[i].slug, A.p.pages[i].slug);      /* undoing a new title takes the edited page back too */
+    else if (nbefore == A.p.npages && kind == A.p.kind) {                /* a new title was undone: the edited file of that page goes back too */
+        int at = -1, n = 0;
+        for (int i = 0; i < nbefore; i++) if (!str_eq(before[i].slug, A.p.pages[i].slug)) { at = i; n++; }
+        if (n == 1) override_move(&A.p, before[at].slug, A.p.pages[at].slug);      /* more than one: pages changed places, none was renamed */
+    }
     A.hist_at = to; app_changed();
     Buf b = {0}; snapshot(&b); A.hist_hash = hash_bytes(b.p, b.n, 1); buf_free(&b);
     A.view.edit.field = FD_NONE; ui.focus = 0;
