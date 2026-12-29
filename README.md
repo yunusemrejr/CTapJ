@@ -166,6 +166,10 @@ Because `model.c`, `gen.c`, and `tmpl.c` have **zero dependency on X11**, CTapJ 
 # Generate example #0 (Company website) in Go straight to a ZIP
 ./run.sh --example 0 /tmp/site.zip lang=go
 
+# Pick exactly what goes in. ./run.sh --list prints every name
+./run.sh --example 0 /tmp/blog.zip kind=web lang=python ver=3.13 db=postgres dbver=17 features=blog,contact
+./run.sh --example 17 /tmp/tools name="Text tools" lang=rust abilities=json_format,url_encode
+
 # Unzip and run the generated app
 unzip /tmp/site.zip -d /tmp/site && cd /tmp/site && ./run.sh
 
