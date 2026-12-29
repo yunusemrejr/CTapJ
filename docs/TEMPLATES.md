@@ -96,6 +96,7 @@ run.sh                   <- common/run.sh exec
 | List | Entries |
 |---|---|
 | `pages` | `title`, `slug`, `url`, `nav`, `home`, `blocks` |
+| `auth_pages` | the login and signup pages, when the app has accounts but the design does not contain them |
 | `blocks` | `type`, `title`, `text`, `button`, `link`, `items` (`a`, `b`, `c`), `tone`, `center`, `image`, `coll`, `params`; for desktop widgets also `x`, `y`, `w`, `h`, `right`, `bottom`, `gw`, `gh`, `name`, `bind`, `action`, `arg` |
 | `collections` | `name`, `label`, `read`, `create`, `parent`, `children`, `fields` |
 | `fields` | `name`, `label`, `type`, `sql`, `input`, `required`, `is_text`, `is_number`, `is_bool` |
