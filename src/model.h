@@ -87,6 +87,10 @@ int  page_blocks(const Project *p, int page, int *out, int max);
 void block_move(Project *p, u32 id, int page, int at);        /* reorder within / between pages */
 Block *block_duplicate(Project *p, u32 id);
 int  page_add(Project *p, const char *title, int feature);
+void page_readdress(Project *p, int page);       /* after a new title: gives the page a matching address and takes links along */
+bool link_broken(const Project *p, const Block *b);           /* a button that leads to a page that does not exist */
+const Block *broken_links(const Project *p, int *count);      /* the first such button, or NULL */
+int  command_number(const Project *p);           /* the first n for which "command-n" is free */
 void page_remove(Project *p, int page);
 Collection *coll_find(Project *p, const char *name);
 Collection *coll_add(Project *p, const char *label, int feature);

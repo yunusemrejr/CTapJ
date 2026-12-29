@@ -29,8 +29,8 @@ static void pages_list(Rect *col) {
         if (renaming == i) {
             u32 id = ui_id("rename");
             bool done = ui_key(K_ENTER, 0) || ui_key(K_ESC, 0);
-            ui_text(b, id, p->pages[i].title, sizeof p->pages[i].title, "Page name", 0);
-            if (done || ui.focus != id) { if (!p->pages[i].title[0]) STR_SET(p->pages[i].title, "Page"); renaming = -1; ui.focus = 0; }
+            if (ui_text(b, id, p->pages[i].title, sizeof p->pages[i].title, "Page name", 0)) page_readdress(p, i);
+            if (done || ui.focus != id) { if (!p->pages[i].title[0]) { STR_SET(p->pages[i].title, "Page"); page_readdress(p, i); } renaming = -1; ui.focus = 0; }
             continue;
         }
         Hit h = ui_hit_focus(b, 4000 + (u32)i);
@@ -71,7 +71,7 @@ static void palette(Rect *col) {
             for (int i = 0; i < n; i++) if (p->blocks[idx[i]].id == v->sel) at = i + 1;
             Block *nb = block_add(p, t, v->page, p->kind == KIND_GUI ? -1 : at);
             if (p->kind == KIND_GUI) { nb->x = 40 + (float)(n % 6) * 20; nb->y = 40 + (float)(n % 6) * 20; }
-            if (t == B_COMMAND) STR_SET(nb->name, tf("command-%d", n + 1));
+            if (t == B_COMMAND) STR_SET(nb->name, tf("command-%d", command_number(p)));
             v->sel = nb->id;
             if (is_web() && at < 0) v->ty = 1e6f;                             /* show it: new blocks go to the end */
         }
@@ -120,6 +120,10 @@ static void tone_align(Rect *col, Block *b, bool align) {
     form_label(col, "Background"); b->tone = ui_segments(cut_top(col, 34), "tone", TONES, 3, b->tone); cut_top(col, 12);
     if (align) { form_label(col, "Alignment"); b->align = ui_segments(cut_top(col, 34), "align", ALIGNS, 2, b->align ? 1 : 0); cut_top(col, 12); }
 }
+static void broken_note(Rect *col, const char *text) {
+    draw_icon(ui.cv, IC_WARN, col->x, col->y, 17, T.warn);
+    cut_top(col, draw_wrapped(ui.cv, F_UI, 13, 19, rect(col->x + 24, col->y, col->w - 24, 0), text, 0, T.text) + 6);
+}
 /* A link is a page of this app or any address. */
 static void link_field(Rect *col, Block *b) {
     Project *p = &A.p;
@@ -131,6 +135,7 @@ static void link_field(Rect *col, Block *b) {
     cut_top(col, 6);
     if (cur == p->npages) { ui_text(cut_top(col, 36), ui_id("link-url"), b->link, sizeof b->link, "https://example.com", 0); }
     cut_top(col, 12);
+    if (link_broken(p, b)) broken_note(col, "There is no page with this address. Choose another one, or add the page.");
 }
 static void web_properties(Rect *col, Block *b) {
     Project *p = &A.p;
@@ -174,6 +179,7 @@ static void action_field(Rect *col, Block *b) {
     form_label(col, "When pressed");
     if (ui_select_list(cut_top(col, 36), ui_id("action"), names, n, &cur)) STR_SET(b->bind, acts[cur]);
     cut_top(col, 6);
+    if (link_broken(p, b)) broken_note(col, "The screen this button opened is gone. Choose what it should do.");
     int a = str_starts(b->bind, "run:") ? ability_index(b->bind + 4) : -1;
     if (a >= 0) {                                                            /* explain which fields the ability reads */
         Buf s = {0};
@@ -235,7 +241,7 @@ static void properties(Rect r) {
         if (is_web() || p->kind == KIND_GUI) {
             Page *g = &p->pages[v->page];
             panel_title(&col, p->kind == KIND_GUI ? "This screen" : "This page");
-            form_text(&col, "Title", g->title, sizeof g->title, "Title", 0);
+            if (form_text(&col, "Title", g->title, sizeof g->title, "Title", 0)) page_readdress(p, v->page);
             if (is_web()) { ui_check(cut_top(&col, 28), "Show in the menu", &g->nav); cut_top(&col, 10); draw_label(c, F_UI, 13, cut_top(&col, 20), tf("Address: /%s", v->page ? g->slug : ""), 0, T.faint); cut_top(&col, 14); }
         }
         fill_rect(c, rect(col.x, col.y, col.w, 1), T.line); cut_top(&col, 14);

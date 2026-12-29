@@ -52,7 +52,7 @@ static void ref_set(Project *p, TextRef t, const char *s) {
     case FD_TITLE: if (b) STR_SET(b->title, s); break; case FD_TEXT: case FD_PLACEHOLDER: if (b) STR_SET(b->text, s); break; case FD_BUTTON: if (b) STR_SET(b->button, s); break;
     case FD_ITEM: if (b) item_set(b, t.line, t.part, s); break;
     case FD_APP_NAME: if (*s) STR_SET(p->name, s); break; case FD_TAGLINE: STR_SET(p->tagline, s); break;
-    case FD_PAGE: if (t.line < p->npages && *s) STR_SET(p->pages[t.line].title, s); break; default: break;
+    case FD_PAGE: if (t.line < p->npages && *s && !str_eq(p->pages[t.line].title, s)) { STR_SET(p->pages[t.line].title, s); page_readdress(p, t.line); } break; default: break;
     }
 }
 static bool ref_eq(TextRef a, TextRef b) { return a.block == b.block && a.field == b.field && a.line == b.line && a.part == b.part; }
@@ -629,6 +629,8 @@ static void interact(Preview *v, Project *p, Rect view, float scale, Rect origin
             v->sel = nb->id; ui_toast(0, "%s added. Double-click any text to change it.", nm);
         }
     }
+
+    b = v->sel ? block_find(p, v->sel) : NULL;                              /* dropping something moved the blocks in memory */
 
     /* outlines, guides and handles */
     if (over >= 0 && h.hover && !v->dragging && areas[over].id != v->sel) stroke_round(c, areas[over].r, 3, 1.5f, col_alpha(T.teal, .7f));
