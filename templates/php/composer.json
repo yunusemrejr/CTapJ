@@ -1,7 +1,7 @@
 {
   "name": "app/@@{app.slug}",
   "description": "@@{app.tagline|json}",
-  "version": "@@{app.version|json}",
+  "version": "@@{app.semver}",
   "license": "@@{?app.license == 'Proprietary':proprietary}@@{?app.license != 'Proprietary':see LICENSE}",
   "require": {
     "php": ">=8.2",

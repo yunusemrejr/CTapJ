@@ -81,7 +81,7 @@ import java.util.stream.Stream;
 @@end
 
 /**
- * What @@{app.name|line} can do.
+ * What @@{app.name|comment} can do.
  *
  * <p>Every ability is a plain function that takes text and returns text. {@link #COMMANDS}
  * describes them, so the interface can list, document and call them. To add your own: write
@@ -105,7 +105,7 @@ final class Core {
 @@for c in cmds
         new Command("@@{c.id}", "@@{c.name}", "@@{c.title|json}", "@@{c.help|json}", Core::@@{c.id|camel}@@{?c.params:,}@@{?!c.params:)}@@{?!c.params && !c.last:,}
 @@for p in c.params
-            new Param("@@{p.name}", "@@{p.label|json}", "@@{p.type}", "@@{p.default|json}", "@@{p.choice_list}".split(","))@@{?!p.last:,}@@{?p.last:)}@@{?p.last && !c.last:,}
+            new Param("@@{p.name}", "@@{p.label|json}", "@@{p.type}", "@@{p.default|json}", "@@{p.choice_list|json}".split(","))@@{?!p.last:,}@@{?p.last:)}@@{?p.last && !c.last:,}
 @@end
 @@end
     );
@@ -245,7 +245,7 @@ final class Core {
         String body = a.get("body"), method = a.get("method").toUpperCase(Locale.ROOT);
         if (!url.matches("(?i)https?://.*")) throw new Problem("Only http and https addresses are supported.");
         Map<String, String> headers = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        headers.put("User-Agent", "@@{app.slug}/@@{app.version}");
+        headers.put("User-Agent", "@@{app.slug}/@@{app.version|json}");
         if (!body.isEmpty()) headers.put("Content-Type", body.startsWith("{") || body.startsWith("[") ? "application/json" : "text/plain");
         for (String line : a.get("headers").split("\n")) {
             int at = line.indexOf(':');
@@ -608,7 +608,7 @@ final class Core {
 @@for c in cmds
 @@if c.custom
 
-    /** @@{c.help|line} */
+    /** @@{c.help|comment} */
     private static String @@{c.id|camel}(Map<String, String> a) {
         // Your code goes here. As a start it fills the text below with the values entered.
         String out = "@@{c.template|json}";

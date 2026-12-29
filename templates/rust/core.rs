@@ -1,4 +1,4 @@
-//! What @@{app.name|line} can do.
+//! What @@{app.name|comment} can do.
 //!
 //! Every ability is a plain function that takes text and returns text. `COMMANDS` describes
 //! them, so the interface can list, document and call them. To add your own: write a
@@ -226,7 +226,7 @@ fn http_request(a: &Args) -> Outcome {
     }
     let (method, body) = (a["method"].to_uppercase(), &a["body"]);
     let mut p = Program::new("curl");
-    p.args(["--silent", "--show-error", "--include", "--max-time", "30", "--user-agent", "@@{app.slug}/@@{app.version}", "--header", "Expect:"]);
+    p.args(["--silent", "--show-error", "--include", "--max-time", "30", "--user-agent", "@@{app.slug}/@@{app.version|json}", "--header", "Expect:"]);
     if method == "HEAD" { p.arg("--head") } else { p.args(["--request", &method]) };
     for line in a["headers"].lines().filter(|l| l.contains(':')) {
         p.args(["--header", line]);
@@ -803,7 +803,7 @@ fn note_remove(a: &Args) -> Outcome {
 @@for c in cmds
 @@if c.custom
 
-/// @@{c.help|line}
+/// @@{c.help|comment}
 fn @@{c.id}(@@{?!c.params:_}@@{?c.params:a}: &Args) -> Outcome {
     // Your code goes here. As a start it fills the text below with the values entered.
     let out = String::from("@@{c.template|json}");

@@ -1,4 +1,4 @@
-/* @@{app.name|line} - styles. Change the variables below to re-brand the whole site. */
+/* @@{app.name|comment} - styles. Change the variables below to re-brand the whole site. */
 :root {
   --primary: @@{brand.primary};
   --on-primary: @@{brand.on_primary};

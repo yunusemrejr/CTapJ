@@ -1,4 +1,4 @@
-"""What @@{app.name|line} can do.
+"""What @@{app.name|comment} can do.
 
 Every ability is a plain function that takes text and returns text. COMMANDS describes
 them, so the interface can list, document and call them. To add your own: write a
@@ -127,7 +127,7 @@ def http_request(method: str, url: str, headers: str, body: str) -> str:
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError("Only http and https addresses are supported.")
     req = urllib.request.Request(url, method=method.upper() or "GET", data=body.encode() if body else None)
-    req.add_header("User-Agent", "@@{app.slug}/@@{app.version}")
+    req.add_header("User-Agent", "@@{app.slug}/@@{app.version|json}")
     for line in headers.splitlines():
         name, sep, value = line.partition(":")
         if sep:
@@ -510,7 +510,7 @@ def note_remove(number: str) -> str:
 
 
 def @@{c.id}(@@{?c.params:**args: str}) -> str:
-    """@@{c.help|line}"""
+    """@@{c.help|comment}"""
     # Your code goes here. As a start it fills the text below with the values entered.
     out = "@@{c.template|json}"
 @@for p in c.params
@@ -526,7 +526,7 @@ COMMANDS = [
 @@for c in cmds
     {"id": "@@{c.id}", "name": "@@{c.name}", "run": @@{c.id}, "title": "@@{c.title|json}", "help": "@@{c.help|json}", "params": [
 @@for p in c.params
-        ("@@{p.name}", "@@{p.label|json}", "@@{p.type}", "@@{p.default|json}", "@@{p.choice_list}".split(",")),
+        ("@@{p.name}", "@@{p.label|json}", "@@{p.type}", "@@{p.default|json}", "@@{p.choice_list|json}".split(",")),
 @@end
     ]},
 @@end

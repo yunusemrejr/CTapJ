@@ -1,4 +1,4 @@
-// @@{app.name|line} - browser code. No framework, no build step.
+// @@{app.name|comment} - browser code. No framework, no build step.
 // Pages are plain HTML; elements with data-* attributes come alive here.
 "use strict";
 

@@ -1,6 +1,6 @@
 {
   "name": "@@{app.slug}",
-  "version": "@@{app.version|json}",
+  "version": "@@{app.semver}",
   "description": "@@{app.tagline|json}",
   "author": "@@{app.author|json}",
 @@if app.license == 'Proprietary'

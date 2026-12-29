@@ -1,4 +1,4 @@
-"""@@{app.name|line}: @@{app.tagline|line}"""
+"""@@{app.name|comment}: @@{app.tagline|comment}"""
 
 NAME = "@@{app.name|json}"
 TAGLINE = "@@{app.tagline|json}"

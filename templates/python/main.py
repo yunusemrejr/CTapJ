@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Entry point of @@{app.name|line}. Start it with ./run.sh or: python3 main.py"""
+"""Entry point of @@{app.name|comment}. Start it with ./run.sh or: python3 main.py"""
 import sys
 
 if sys.version_info < (3, 11):

@@ -1,4 +1,4 @@
-/* Colours and fonts of @@{app.name|line}. Positions are set in index.html. */
+/* Colours and fonts of @@{app.name|comment}. Positions are set in index.html. */
 :root { --primary: @@{brand.primary}; --on-primary: @@{brand.on_primary}; --accent: @@{brand.accent}; --bg: @@{brand.bg}; --surface: @@{brand.surface}; --line: @@{brand.line}; --text: @@{brand.fg}; --muted: @@{brand.muted}; --radius: @@{brand.radius}px; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }

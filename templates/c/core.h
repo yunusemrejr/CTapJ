@@ -1,4 +1,4 @@
-/* core.h - what @@{app.name|line} can do.
+/* core.h - what @@{app.name|comment} can do.
  *
  * Every ability is a plain function: named text values in, new text out. commands[]
  * describes them, so the interface can list, document and call them. To add your own:

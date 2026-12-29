@@ -23,6 +23,7 @@ extern const LangInfo LANGS[LANG_COUNT];
 
 typedef struct { const char *id, *name, *blurb; Version v[5]; int nv, port; const char *user; } DbInfo;
 extern const DbInfo DBS[DB_COUNT];
+bool db_reserved(int db, const char *word);                    /* true when word cannot be the name of a column */
 extern const char *const CFG_IDS[CFG_COUNT], *const CFG_NAMES[CFG_COUNT], *const CFG_FILES[CFG_COUNT];
 extern const char *const TARGET_IDS[TGT_COUNT], *const TARGET_NAMES[TGT_COUNT];
 extern const char *const LICENSES[], *const FIELD_NAMES[FT_COUNT], *const FIELD_IDS[FT_COUNT], *const ACCESS_NAMES[ACC_COUNT];

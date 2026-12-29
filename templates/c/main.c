@@ -1,4 +1,4 @@
-/* Entry point of @@{app.name|line}. */
+/* Entry point of @@{app.name|comment}. */
 @@if kind.cli
 int cli(int argc, char **argv);
 @@elif kind.tui

@@ -23,16 +23,38 @@ static const char *humanize(const char *s) {
     if (*o >= 'a' && *o <= 'z') *o = (char)(*o - 32);
     return o;
 }
+/* Names the user typed become functions, options and columns, so no two may be the same.
+ * The second "greet" turns into "greet-2". With camel set, names that differ only in their
+ * separators count as equal too, because Go and Java write command_3 as command3. */
+typedef struct { const char *v[256]; int n; } Names;
+static const char *name_once(Names *u, const char *want, const char *sep, bool camel) {
+    const char *name = want, *key;
+    for (int k = 2;; k++) {
+        bool taken = false;
+        key = camel ? to_camel(name) : name;
+        for (int i = 0; i < u->n; i++) taken |= str_eq(u->v[i], key);
+        if (!taken) break;
+        name = tf("%s%s%d", want, sep, k);
+    }
+    if (u->n < COUNT(u->v)) u->v[u->n++] = key;
+    return name;
+}
+static const char *param_type(const char *t) {                     /* the type of a custom command's value is free text */
+    static const char *const known[] = {"long", "file", "dir", "yesno"};
+    for (int i = 0; i < COUNT(known); i++) if (str_eq(t, known[i])) return known[i];
+    return str_starts(t, "choice:") ? "choice" : "text";
+}
 static void add_params(Val *c, const char *lines) {
     Val *ps = val_list(c, "params");
+    Names used = {{"help"}, 1};                                     /* --help belongs to the program */
     LineIter it = {lines};
     for (const char *l; (l = next_line(&it));) {
         if (!*part(l, 0)) continue;
         Val *v = val_item(ps);
         const char *type = part(l, 2);
         bool choice = str_starts(type, "choice:");
-        val_set(v, "name", to_snake(part(l, 0))); val_set(v, "label", *part(l, 1) ? part(l, 1) : humanize(part(l, 0)));
-        val_set(v, "type", choice ? "choice" : *type ? type : "text"); val_set(v, "default", part(l, 3));
+        val_set(v, "name", name_once(&used, to_snake(part(l, 0)), "_", false)); val_set(v, "label", *part(l, 1) ? part(l, 1) : humanize(part(l, 0)));
+        val_set(v, "type", param_type(type)); val_set(v, "default", part(l, 3));
         val_flag(v, "long", str_eq(type, "long")); val_set(v, "choice_list", choice ? type + 7 : "");
         Buf cq = {0};                                              /* "a", "b": the same list as quoted literals */
         for (const char *q = choice ? type + 7 : ""; *q;) { size_t n = strcspn(q, ","); if (cq.n) buf_puts(&cq, ", "); json_quote(&cq, q, n); q += n + (q[n] == ','); }
@@ -55,22 +77,23 @@ static const char *go_name(const char *id) {
     return s;
 }
 /* One callable function of the generated core module. */
-static void add_cmd(Val *cmds, bool *seen, const Block *b, const char *ability) {
+typedef struct { Val *list; bool seen[MAX_ABIL]; Names ids, names; } Cmds;
+static void add_cmd(Cmds *cs, const Block *b, const char *ability) {
     int a = ability_index(ability);
     if (a >= 0) {
-        if (seen[a]) return;
-        seen[a] = true;
-        Val *c = val_item(cmds);
+        if (cs->seen[a]) return;
+        cs->seen[a] = true;
+        Val *c = val_item(cs->list);
         bool cmd = b && b->type == B_COMMAND;
-        val_set(c, "id", ABILITIES[a].id); val_set(c, "name", cmd && b->name[0] ? to_slug(b->name) : to_slug(ABILITIES[a].id));
+        val_set(c, "id", ABILITIES[a].id); val_set(c, "name", name_once(&cs->names, cmd && b->name[0] ? to_slug(b->name) : to_slug(ABILITIES[a].id), "-", false));
         val_set(c, "title", cmd ? b->title : ABILITIES[a].name); val_set(c, "help", cmd ? b->text : ABILITIES[a].blurb);
         val_set(c, "go_fn", go_name(ABILITIES[a].id)); val_set(c, "custom", ""); val_set(c, "template", ""); val_set(c, "group", ABILITIES[a].group); val_flag(c, "local", ABILITIES[a].local);
         ability_params(c, a);
     } else if (b && str_eq(ability, "custom")) {
-        Val *c = val_item(cmds);
-        const char *nm = b->name[0] ? b->name : b->title;
-        val_set(c, "id", tf("custom_%s", to_snake(nm))); val_set(c, "name", to_slug(nm)); val_set(c, "title", b->title); val_set(c, "help", b->text);
-        val_set(c, "go_fn", to_camel(tf("custom_%s", to_snake(nm)))); val_set(c, "custom", "1"); val_set(c, "template", b->link); val_set(c, "group", "Custom"); val_set(c, "local", "");
+        Val *c = val_item(cs->list);
+        const char *nm = b->name[0] ? b->name : b->title, *id = name_once(&cs->ids, tf("custom_%s", to_snake(nm)), "_", true);
+        val_set(c, "id", id); val_set(c, "name", name_once(&cs->names, to_slug(nm), "-", false)); val_set(c, "title", b->title); val_set(c, "help", b->text);
+        val_set(c, "go_fn", to_camel(id)); val_set(c, "custom", "1"); val_set(c, "template", b->link); val_set(c, "group", "Custom"); val_set(c, "local", "");
         add_params(c, b->items);
     }
 }
@@ -82,12 +105,16 @@ static const char *web_id(int t) {
     static const char *const n[] = {"hero", "features", "text", "image", "stats", "pricing", "quote", "faq", "cta", "list", "form", "auth", "tool", "html"};
     return n[t];
 }
-static void add_fields(Val *c, const Collection *k, const char *db) {
+static void add_fields(Val *c, const Collection *k, int dbi) {
+    const char *db = DBS[dbi].id;
     Val *fs = val_list(c, "fields");
+    Names used = {{"id", "parent_id", "user_id", "author", "created_at"}, 5};      /* every table has these */
     for (int i = 0; i < k->nf; i++) {
         const Field *f = &k->f[i]; Val *v = val_item(fs);
         bool ms = str_eq(db, "mssql"), my = str_eq(db, "mysql") || str_eq(db, "mariadb");
-        val_set(v, "name", to_snake(f->name)); val_set(v, "label", humanize(to_snake(f->name))); val_set(v, "type", FIELD_IDS[f->type]); val_flag(v, "required", f->required);
+        const char *col = to_snake(f->name);
+        if (db_reserved(dbi, col)) col = tf("%s_value", col);         /* a column called "order" is a syntax error */
+        val_set(v, "name", name_once(&used, col, "_", false)); val_set(v, "label", humanize(to_snake(f->name))); val_set(v, "type", FIELD_IDS[f->type]); val_flag(v, "required", f->required);
         val_flag(v, "is_number", f->type == FT_NUMBER); val_flag(v, "is_bool", f->type == FT_BOOL); val_flag(v, "is_text", f->type != FT_NUMBER && f->type != FT_BOOL);
         val_set(v, "sql", f->type == FT_LONG ? (ms ? "NVARCHAR(MAX)" : my ? "MEDIUMTEXT" : "TEXT") : f->type == FT_NUMBER ? (my ? "DOUBLE" : ms ? "FLOAT" : "DOUBLE PRECISION") : f->type == FT_BOOL ? "SMALLINT" : ms ? "NVARCHAR(500)" : "VARCHAR(500)");
         val_set(v, "input", f->type == FT_NUMBER ? "number" : f->type == FT_DATE ? "date" : f->type == FT_EMAIL ? "email" : f->type == FT_URL ? "url" : "text");
@@ -97,17 +124,36 @@ static void add_collection(Val *c, const Project *p, const Collection *k) {
     static const char *const acc[] = {"public", "user", "owner", "admin"};
     val_set(c, "name", k->name); val_set(c, "label", k->label); val_set(c, "parent", k->parent); val_set(c, "read", acc[k->read]); val_set(c, "create", acc[k->create]);
     val_int(c, "read_n", k->read); val_int(c, "create_n", k->create); val_int(c, "nf", k->nf);
-    add_fields(c, k, DBS[p->db].id);
+    add_fields(c, k, p->db);
     Val *ch = val_list(c, "children");
     for (int i = 0; i < p->ncoll; i++) if (str_eq(p->coll[i].parent, k->name)) { Val *v = val_item(ch); val_set(v, "name", p->coll[i].name); val_set(v, "label", p->coll[i].label); }
 }
 
+/* The name of the program and its package. A few words belong to the build tools themselves. */
+static const char *program_name(const Project *p) {
+    const char *taken = p->lang == LANG_GO ? " all cmd std tool work " : p->lang == LANG_RUST ? " build deps examples incremental " : "", *slug = to_slug(p->name);
+    return strstr(taken, tf(" %s ", slug)) ? tf("%s-app", slug) : slug;
+}
+/* "1.0" or "v2" as the three numbers that Cargo, npm and CMake insist on. With suffix set a
+ * pre-release such as "-beta.2" stays: package files allow it, CMake does not. */
+static const char *version_numbers(const char *v, bool suffix) {
+    unsigned n[3] = {0};
+    v += strcspn(v, "0123456789");
+    for (int i = 0; i < 3 && *v >= '0' && *v <= '9'; i++) {
+        for (; *v >= '0' && *v <= '9'; v++) n[i] = n[i] < 100000000 ? n[i] * 10 + (unsigned)(*v - '0') : n[i];
+        if (i < 2 && v[0] == '.' && v[1] >= '0' && v[1] <= '9') v++; else break;
+    }
+    size_t rest = strspn(v, "-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
+    bool keep = suffix && v[0] == '-' && v[1] && v[1] != '.' && !v[rest] && v[rest - 1] != '.' && !strstr(v, "..");
+    return tf("%u.%u.%u%s", n[0], n[1], n[2], keep ? v : "");
+}
 static Val *build_values(Project *p) {
     Val *r = val_map();
     time_t now = time(NULL);
     val_set(r, "app.name", p->name); val_set(r, "app.tagline", p->tagline); val_set(r, "app.about", p->about); val_set(r, "app.author", p->author[0] ? p->author : p->name);
     val_set(r, "app.email", p->email); val_set(r, "app.website", p->website); val_set(r, "app.version", p->version[0] ? p->version : "1.0.0"); val_set(r, "app.id", p->app_id);
-    val_set(r, "app.license", LICENSES[p->license]); val_int(r, "app.year", 1900 + localtime(&now)->tm_year); val_set(r, "app.slug", to_slug(p->name)); val_set(r, "app.pkg", to_snake(p->name)); val_set(r, "app.class", to_pascal(p->name));
+    val_set(r, "app.license", LICENSES[p->license]); val_int(r, "app.year", 1900 + localtime(&now)->tm_year); val_set(r, "app.slug", program_name(p)); val_set(r, "app.pkg", to_snake(p->name)); val_set(r, "app.class", to_pascal(p->name));
+    val_set(r, "app.semver", version_numbers(p->version[0] ? p->version : "1.0.0", true)); val_set(r, "app.version_numbers", version_numbers(p->version[0] ? p->version : "1.0.0", false));
     val_set(r, "ctapj.version", CTAPJ_VERSION);
     /* A PHP "desktop app" has no maintained native toolkit, so it uses the local web window. */
     bool php_gui = p->kind == KIND_GUI && p->lang == LANG_PHP, web = p->kind == KIND_WEB || p->kind == KIND_MULTI || php_gui, local = p->kind == KIND_MULTI || php_gui;
@@ -150,8 +196,8 @@ static Val *build_values(Project *p) {
 
     Val *cl = val_list(r, "collections");
     for (int i = 0; i < p->ncoll; i++) add_collection(val_item(cl), p, &p->coll[i]);
-    Val *cmds = val_list(r, "cmds"), *pages = val_list(r, "pages");
-    bool seen[MAX_ABIL] = {0};
+    Cmds cmds = {.list = val_list(r, "cmds"), .names = {{"help"}, 1}};
+    Val *pages = val_list(r, "pages");
     for (int g = 0; g < p->npages; g++) {
         Val *v = val_item(pages);
         val_set(v, "title", p->pages[g].title); val_set(v, "slug", p->pages[g].slug); val_flag(v, "nav", p->pages[g].nav); val_flag(v, "home", g == 0); val_set(v, "url", g ? tf("/%s", p->pages[g].slug) : "/");
@@ -191,21 +237,24 @@ static Val *build_values(Project *p) {
                 Buf ol = {0};                                      /* options as "a", "b": valid in every C-like language */
                 if (b->type == B_SELECT) { LineIter o = {b->items}; for (const char *l; (l = next_line(&o));) { if (ol.n) buf_puts(&ol, ", "); json_quote(&ol, l, strlen(l)); } }
                 val_set(w, "option_list", ol.p ? ol.p : ""); buf_free(&ol);
-                if (colon && str_starts(b->bind, "run:")) add_cmd(cmds, seen, NULL, colon + 1);
+                if (colon && str_starts(b->bind, "run:")) add_cmd(&cmds, NULL, colon + 1);
             }
-            if (b->type == B_COMMAND) add_cmd(cmds, seen, b, b->bind);
+            if (b->type == B_COMMAND) add_cmd(&cmds, b, b->bind);
             if (b->type == B_TOOL) {
                 int a = ability_index(b->bind);
-                add_cmd(cmds, seen, b, b->bind);
+                add_cmd(&cmds, b, b->bind);
                 if (a >= 0) ability_params(w, a); else add_params(w, "");
             } else if (b->type != B_COMMAND) val_list(w, "params");
         }
     }
+    /* A terminal app is its commands. Without any it gets one example instead of code that cannot run. */
+    static const Block hello = {.type = B_COMMAND, .name = "hello", .title = "Say hello", .text = "An example to start from", .link = "Hello {name}!", .items = "name|Name|text|world"};
+    if ((p->kind == KIND_CLI || p->kind == KIND_TUI) && !*val_get(r, "cmds")) add_cmd(&cmds, &hello, "custom");
     static const char *const needs[][2] = {
         {"json", "json_format json_to_yaml csv_to_json json_to_csv"}, {"csv", "csv_to_json json_to_csv csv_stats csv_filter csv_sort"},
         {"walk", "find_files search_text bulk_rename replace_in_files disk_usage"}, {"sha", "hash_file hash_text"}, {"b64", "base64_encode base64_decode"}, {"notes", "note_add note_list note_remove"}};
-    for (int i = 0; i < NABILITIES; i++) val_flag(r, tf("use.%s", ABILITIES[i].id), seen[i]);
-    for (int k = 0; k < COUNT(needs); k++) { bool on = false; for (int i = 0; i < NABILITIES; i++) on |= seen[i] && strstr(needs[k][1], ABILITIES[i].id); val_flag(r, tf("need.%s", needs[k][0]), on); }
+    for (int i = 0; i < NABILITIES; i++) val_flag(r, tf("use.%s", ABILITIES[i].id), cmds.seen[i]);
+    for (int k = 0; k < COUNT(needs); k++) { bool on = false; for (int i = 0; i < NABILITIES; i++) on |= cmds.seen[i] && strstr(needs[k][1], ABILITIES[i].id); val_flag(r, tf("need.%s", needs[k][0]), on); }
     val_flag(r, "tools", web && *val_get(r, "cmds"));
     return r;
 }

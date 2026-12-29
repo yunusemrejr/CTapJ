@@ -178,7 +178,7 @@ std::string http_request(Args &a) {
     if (!starts_with(url, "http://") && !starts_with(url, "https://")) throw Problem("Only http and https addresses are supported.");
     std::string c = "silent\nshow-error\ninclude\nmax-time = 30\nheader = \"Expect:\"\n";
     const auto option = [&c](const std::string &name, const std::string &value) { c += name + " = \"" + replace_all(replace_all(replace_all(value, "\\", "\\\\"), "\"", "\\\""), "\n", "\\n") + "\"\n"; };
-    option("user-agent", "@@{app.slug}/@@{app.version}");
+    option("user-agent", "@@{app.slug}/@@{app.version|json}");
     option("url", url);
     if (lower(a["method"]) == "head") c += "head\n"; else option("request", a["method"].empty() ? "GET" : a["method"]);
     for (const auto &line : split(a["headers"], '\n')) if (contains(line, ":")) option("header", trim(line));
@@ -665,7 +665,7 @@ std::string note_remove(Args &a) {
 @@end
 @@for c in cmds
 @@if c.custom
-/// @@{c.help|line}
+/// @@{c.help|comment}
 std::string @@{c.id}(@@{?c.params:Args &a}@@{?!c.params:Args &}) {
     // Your code goes here. As a start it fills the text below with the values entered.
     std::string out = "@@{c.template|json}";
